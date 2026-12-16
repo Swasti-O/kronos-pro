@@ -9,7 +9,7 @@
         ],
         "Category": "Date and Time",
         "Description": "Orbital mechanical clock with native color pickers and true 1:1 scaling",
-        "Icon": "preferences-system-time",
+        "Icon": "icon.png",
         "Id": "com.asuslpkde.kronospro",
         "Name": "Kronos Pro",
         "Version": "2.9",
