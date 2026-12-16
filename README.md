@@ -2,7 +2,9 @@
 
 **Kronos Pro** is a highly customizable, watch-inspired orbital clock, productivity timer, and real-time hardware telemetry widget engineered natively for **KDE Plasma 6**.
 
-![Kronos Pro Desktop Preview](preview.png)
+| Triple-Ring Dial & Live Telemetry Pills | Interactive Sapphire Calendar & Pomodoro Crown |
+| :---: | :---: |
+| ![Kronos Pro Dial Preview](preview.png) | ![Kronos Pro Interactive Mode](preview-features.png) |
 
 ## Highlights & Features (v2.9)
 * **Triple-Ring & Classic Dial Modes:** Choose between the iconic two-ring layout (`Minute` + `Second` rings with oversized center `Hour` typography) or **Triple-Ring Mode** (`Hour` + `Minute` + `Second` concentric rings with hero `Date` typography in the center hub).
