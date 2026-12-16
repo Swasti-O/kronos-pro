@@ -1,0 +1,470 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as QQC2
+import org.kde.plasma.plasmoid
+import org.kde.kirigami as Kirigami
+import org.kde.plasma.core as PlasmaCore
+import org.kde.ksysguard.sensors as Sensors
+import org.kde.plasma.plasma5support as Plasma5Support
+
+PlasmoidItem {
+    id: root
+    readonly property var cfg: Plasmoid.configuration
+    readonly property color sysAccent: Kirigami.Theme.highlightColor
+    readonly property color effHourColor: cfg.syncPlasmaAccent ? sysAccent : cfg.hourColor
+    readonly property color effBorderColor: cfg.syncPlasmaAccent ? Qt.rgba(sysAccent.r, sysAccent.g, sysAccent.b, 0.65) : cfg.capsuleBorderColor
+    readonly property string effCpuColor: cfg.syncPlasmaAccent ? sysAccent.toString() : cfg.cpuRingColor
+    preferredRepresentation: fullRepresentation
+    Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
+
+    fullRepresentation: Item {
+        id: stage
+        implicitWidth: 420; implicitHeight: 420
+        Layout.minimumWidth: 120; Layout.minimumHeight: 120
+        readonly property real uScale: Math.max(0.25, Math.min(stage.width / 420.0, stage.height / 420.0))
+
+        property date now: new Date()
+        property bool swMode: false
+        property bool swRunning: false
+        property real swElapsedMs: 0
+        property double swLastTick: 0
+
+        property bool pomoMode: false
+        property bool pomoRunning: false
+                property bool pomoDone: false
+        property string hoveredSensorText: ""
+        property color hoveredSensorColor: "#ffffff"
+        property real hoverX: 0
+        property real hoverY: 0
+        property real pomoRemMs: (root.cfg.pomodoroMinutes || 25) * 60000
+        property double pomoLastTick: 0
+
+        Sensors.Sensor { id: cpuSensor; sensorId: "cpu/all/usage"; enabled: root.visible && root.cfg.showCpuRing }
+        Sensors.Sensor { id: ramSensor; sensorId: "memory/physical/usedPercent"; enabled: root.visible && root.cfg.showRamRing }
+        Sensors.Sensor { id: gpuSensor; sensorId: "gpu/all/usage"; enabled: root.visible && root.cfg.showGpuRing }
+        Sensors.Sensor { id: tempSensor; sensorId: "cpu/all/averageTemperature"; enabled: root.visible && root.cfg.showTempRing }
+        Sensors.Sensor { id: netDlSensor; sensorId: "network/all/download"; enabled: root.visible && root.cfg.showNetRing }
+        Sensors.Sensor { id: netUlSensor; sensorId: "network/all/upload"; enabled: root.visible && root.cfg.showNetRing }
+        Sensors.Sensor { id: diskReadSensor; sensorId: "disk/all/read"; enabled: root.visible && root.cfg.showDiskRing }
+        Sensors.Sensor { id: diskWriteSensor; sensorId: "disk/all/write"; enabled: root.visible && root.cfg.showDiskRing }
+        Plasma5Support.DataSource { id: pmSource; engine: "powermanagement"; connectedSources: root.visible && root.cfg.showBatRing ? ["Battery"] : [] }
+
+        readonly property real cpuFrac: Math.min(1.0, Math.max(0.0, (cpuSensor.value || 0) / 100.0))
+        readonly property real ramFrac: Math.min(1.0, Math.max(0.0, (ramSensor.value || 0) / 100.0))
+        readonly property real gpuFrac: Math.min(1.0, Math.max(0.0, (gpuSensor.value || 0) / 100.0))
+        readonly property real tempVal: tempSensor.value || 0
+        readonly property real tempFrac: Math.min(1.0, Math.max(0.0, tempVal / 100.0))
+        readonly property real netBytes: (netDlSensor.value || 0) + (netUlSensor.value || 0)
+        readonly property real netFrac: Math.min(1.0, Math.max(0.0, netBytes / (25 * 1024 * 1024)))
+        readonly property real diskBytes: (diskReadSensor.value || 0) + (diskWriteSensor.value || 0)
+        readonly property real diskFrac: Math.min(1.0, Math.max(0.0, diskBytes / (100 * 1024 * 1024)))
+        readonly property bool hasBat: pmSource.data["Battery"] && pmSource.data["Battery"]["Has Battery"] === true
+        readonly property bool batDischarging: hasBat && pmSource.data["Battery"]["State"] === "Discharging"
+        readonly property real batFrac: hasBat ? Math.min(1.0, Math.max(0.0, (pmSource.data["Battery"]["Percent"] || 0) / 100.0)) : 0.0
+
+        function fmtBytes(b) {
+            if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s"
+            return Math.round(b / 1024) + " KB/s"
+        }
+
+                function adjustPomoMs(deltaMs) {
+            if (!stage.pomoMode) return
+            stage.pomoDone = false
+            stage.pomoRemMs = Math.max(1000, Math.min(86399000, stage.pomoRemMs + deltaMs))
+            ringCanvas.requestPaint()
+        }
+        function worldTimeStr(d) {
+            var utcMs = d.getTime() + (d.getTimezoneOffset() * 60000)
+            var wd = new Date(utcMs + (root.cfg.worldTzOffsetMin || 0) * 60000)
+            var h = wd.getHours(); var m = wd.getMinutes()
+            return (root.cfg.worldTzLabel || "UTC") + "  " + (h < 10 ? "0" + h : "" + h) + ":" + (m < 10 ? "0" + m : "" + m)
+        }
+
+        readonly property int dispMin: pomoMode ? (Math.floor(pomoRemMs / 60000) % 60) : (swMode ? (Math.floor(swElapsedMs / 60000) % 60) : now.getMinutes())
+        readonly property int dispSec: pomoMode ? (Math.floor(pomoRemMs / 1000) % 60) : (swMode ? (Math.floor(swElapsedMs / 1000) % 60) : now.getSeconds())
+        readonly property real secFrac: pomoMode ? ((pomoRemMs % 60000) / 60000.0) : (swMode ? ((swElapsedMs % 60000) / 60000.0) : ((now.getSeconds() + now.getMilliseconds() / 1000.0) / 60.0))
+        readonly property real minFrac: pomoMode ? ((pomoRemMs % 3600000) / 3600000.0) : (swMode ? ((swElapsedMs % 3600000) / 3600000.0) : ((now.getMinutes() + secFrac) / 60.0))
+
+        Timer {
+            interval: (root.cfg.smoothSweep && root.cfg.showSeconds) || stage.swRunning || stage.pomoRunning ? 33 : 250
+            running: root.visible; repeat: true; triggeredOnStart: true
+            onTriggered: {
+                var t = Date.now()
+                if (stage.swRunning) stage.swElapsedMs += (t - stage.swLastTick)
+                stage.swLastTick = t
+                if (stage.pomoRunning) {
+                    stage.pomoRemMs = Math.max(0, stage.pomoRemMs - (t - stage.pomoLastTick))
+                    if (stage.pomoRemMs === 0) { stage.pomoRunning = false; stage.pomoDone = true }
+                }
+                stage.pomoLastTick = t; stage.now = new Date(); ringCanvas.requestPaint()
+            }
+        }
+        QQC2.Popup {
+            id: calPopup
+            property int viewYear: stage.now.getFullYear()
+            property int viewMonth: stage.now.getMonth()
+            onOpened: { viewYear = stage.now.getFullYear(); viewMonth = stage.now.getMonth() }
+            width: Math.round(310 * stage.uScale); height: width
+            x: dial.x + dial.cx - width * 0.5; y: dial.y + dial.cy - height * 0.5
+            padding: 0; modal: false; closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
+            enter: Transition { NumberAnimation { property: "opacity"; from: 0.0; to: 1.0; duration: 160 } NumberAnimation { property: "scale"; from: 0.88; to: 1.0; duration: 180; easing.type: Easing.OutBack } }
+            exit: Transition { NumberAnimation { property: "opacity"; from: 1.0; to: 0.0; duration: 120 } }
+            background: Rectangle {
+                radius: width * 0.5; color: Qt.rgba(0.06, 0.07, 0.09, 0.96)
+                border.color: root.effHourColor; border.width: Math.max(1.5, 1.8 * stage.uScale)
+                Rectangle {
+                    anchors.fill: parent; anchors.margins: Math.max(4, 6 * stage.uScale); radius: width * 0.5
+                    color: "transparent"; border.color: root.effBorderColor; border.width: 1; opacity: 0.55
+                }
+            }
+            contentItem: Item {
+                MouseArea {
+                    anchors.fill: parent; acceptedButtons: Qt.NoButton
+                    onWheel: (w) => {
+                        var dir = w.angleDelta.y > 0 ? -1 : 1
+                        if (w.modifiers & Qt.ShiftModifier) { calPopup.viewYear += dir }
+                        else {
+                            calPopup.viewMonth += dir
+                            if (calPopup.viewMonth < 0) { calPopup.viewMonth = 11; calPopup.viewYear-- }
+                            else if (calPopup.viewMonth > 11) { calPopup.viewMonth = 0; calPopup.viewYear++ }
+                        }
+                    }
+                }
+                Column {
+                    anchors.centerIn: parent; width: parent.width * 0.68; spacing: 6 * stage.uScale
+                    RowLayout {
+                        width: parent.width
+                        Text {
+                            text: "‹"; color: root.effHourColor; font.pixelSize: Math.round(18 * stage.uScale); font.bold: true
+                            MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: { if (calPopup.viewMonth === 0) { calPopup.viewMonth = 11; calPopup.viewYear-- } else calPopup.viewMonth-- } }
+                        }
+                        Text {
+                            Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
+                            text: Qt.formatDate(new Date(calPopup.viewYear, calPopup.viewMonth, 1), "MMM yyyy").toUpperCase()
+                            color: "#ffffff"; font.family: root.cfg.dateFont; font.pixelSize: Math.round(12 * stage.uScale); font.bold: true; font.letterSpacing: 1.8 * stage.uScale
+                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { calPopup.viewYear = stage.now.getFullYear(); calPopup.viewMonth = stage.now.getMonth() } onWheel: (w) => { calPopup.viewYear += (w.angleDelta.y > 0 ? -1 : 1) } }
+                        }
+                        Text {
+                            text: "›"; color: root.effHourColor; font.pixelSize: Math.round(18 * stage.uScale); font.bold: true
+                            MouseArea { anchors.fill: parent; anchors.margins: -6; cursorShape: Qt.PointingHandCursor; onClicked: { if (calPopup.viewMonth === 11) { calPopup.viewMonth = 0; calPopup.viewYear++ } else calPopup.viewMonth++ } }
+                        }
+                    }
+                    Grid {
+                        columns: 7; width: parent.width; rowSpacing: 3 * stage.uScale
+                        readonly property real cellW: width / 7
+                        Repeater {
+                            model: ["S", "M", "T", "W", "T", "F", "S"]
+                            Text { width: parent.cellW; horizontalAlignment: Text.AlignHCenter; text: modelData; color: root.effHourColor; opacity: 0.85; font.family: root.cfg.ringFont; font.pixelSize: Math.round(9 * stage.uScale); font.bold: true }
+                        }
+                        Repeater {
+                            model: 42
+                            Item {
+                                width: parent.cellW; height: Math.round(20 * stage.uScale)
+                                readonly property int firstDow: new Date(calPopup.viewYear, calPopup.viewMonth, 1).getDay()
+                                readonly property int daysInMonth: new Date(calPopup.viewYear, calPopup.viewMonth + 1, 0).getDate()
+                                readonly property int dayNum: index - firstDow + 1
+                                readonly property bool valid: dayNum >= 1 && dayNum <= daysInMonth
+                                readonly property bool isToday: valid && calPopup.viewYear === stage.now.getFullYear() && calPopup.viewMonth === stage.now.getMonth() && dayNum === stage.now.getDate()
+                                Rectangle {
+                                    visible: parent.isToday; anchors.centerIn: parent; width: Math.round(19 * stage.uScale); height: width; radius: width * 0.5
+                                    color: root.effHourColor
+                                }
+                                Text {
+                                    visible: parent.valid; anchors.centerIn: parent; text: parent.dayNum
+                                    color: parent.isToday ? "#0e0f12" : "#e4e4e7"; font.family: root.cfg.ringFont
+                                    font.pixelSize: Math.round(10 * stage.uScale); font.weight: parent.isToday ? Font.Black : Font.Medium
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Item {
+            id: dial; width: 420 * stage.uScale; height: 420 * stage.uScale
+            readonly property string pos: root.cfg.position || "bottom-left"
+            readonly property real pad: (root.cfg.edgeMargin || 0) * stage.uScale
+            x: pos.indexOf("left") !== -1 ? pad : (pos.indexOf("right") !== -1 ? Math.max(0, stage.width - width - pad) : (stage.width - width) * 0.5)
+            y: pos.indexOf("top") !== -1 ? pad : (pos.indexOf("bottom") !== -1 ? Math.max(0, stage.height - height - pad) : (stage.height - height) * 0.5)
+            readonly property real cx: width * 0.56; readonly property real cy: height * 0.48
+            readonly property real minR: width * root.cfg.ringDiameter
+            readonly property real hrR: Math.max(24 * stage.uScale, minR - root.cfg.ringGap * stage.uScale)
+            readonly property real secR: minR + root.cfg.ringGap * stage.uScale
+            readonly property real focusAngle: root.cfg.focusAngleDeg * Math.PI / 180.0
+            readonly property real effArcDeg: root.cfg.arcSweepDeg === 0 ? 234 : root.cfg.arcSweepDeg
+            readonly property real halfArc: (effArcDeg * 0.5) * Math.PI / 180.0
+
+            MouseArea {
+                anchors.fill: parent; hoverEnabled: true
+                cursorShape: stage.hoveredSensorText !== "" ? Qt.WhatsThisCursor : (root.cfg.clickAction === "none" ? Qt.ArrowCursor : Qt.PointingHandCursor)
+                onExited: stage.hoveredSensorText = ""
+                onPositionChanged: (m) => {
+                    stage.hoverX = m.x; stage.hoverY = m.y
+                    var dx = m.x - dial.cx; var dy = m.y - dial.cy
+                    var dist = Math.hypot(dx, dy); var s = stage.uScale
+                    var outerR = (root.cfg.showSeconds || stage.swMode || stage.pomoMode) ? dial.secR : dial.minR
+                    var step = root.cfg.sysRingGap * s; var hitTol = Math.max(8 * s, step * 0.48)
+                    var startA = dial.focusAngle - dial.halfArc * 0.85; var span = dial.halfArc * 1.7
+                    var mAng = Math.atan2(dy, dx)
+                    var relA = Math.atan2(Math.sin(mAng - startA), Math.cos(mAng - startA))
+                    if (relA < 0) relA += Math.PI * 2
+                    var rings = []
+                    if (root.cfg.showCpuRing) { outerR += step; rings.push({ r: outerR, f: stage.cpuFrac, c: root.effCpuColor, t: "CPU USAGE  ·  " + Math.round(stage.cpuFrac * 100) + "%" }) }
+                    if (root.cfg.showRamRing) { outerR += step; rings.push({ r: outerR, f: stage.ramFrac, c: root.cfg.ramRingColor, t: "RAM MEMORY  ·  " + Math.round(stage.ramFrac * 100) + "%" }) }
+                    if (root.cfg.showBatRing && stage.hasBat) { outerR += step; rings.push({ r: outerR, f: stage.batFrac, c: root.cfg.batRingColor, t: "BATTERY  ·  " + Math.round(stage.batFrac * 100) + "%" }) }
+                    if (root.cfg.showGpuRing) { outerR += step; rings.push({ r: outerR, f: stage.gpuFrac, c: root.cfg.gpuRingColor, t: "GPU USAGE  ·  " + Math.round(stage.gpuFrac * 100) + "%" }) }
+                    if (root.cfg.showTempRing) { outerR += step; rings.push({ r: outerR, f: stage.tempFrac, c: root.cfg.tempRingColor, t: "CPU TEMP  ·  " + Math.round(stage.tempVal) + "°C" }) }
+                    if (root.cfg.showNetRing) { outerR += step; rings.push({ r: outerR, f: stage.netFrac, c: root.cfg.netRingColor, t: "NETWORK  ·  " + stage.fmtBytes(stage.netBytes).toUpperCase() }) }
+                    if (root.cfg.showDiskRing) { outerR += step; rings.push({ r: outerR, f: stage.diskFrac, c: root.cfg.diskRingColor, t: "DISK I/O  ·  " + stage.fmtBytes(stage.diskBytes).toUpperCase() }) }
+                    var found = ""; var fCol = "#ffffff"
+                    for (var i = 0; i < rings.length; i++) {
+                        var tipA = startA + span * rings[i].f
+                        var tipDist = Math.hypot(m.x - (dial.cx + Math.cos(tipA) * rings[i].r), m.y - (dial.cy + Math.sin(tipA) * rings[i].r))
+                        if (tipDist <= 16 * s || (Math.abs(dist - rings[i].r) <= hitTol && relA <= span + 0.12)) {
+                            found = rings[i].t; fCol = rings[i].c; break
+                        }
+                    }
+                    stage.hoveredSensorText = found; stage.hoveredSensorColor = fCol
+                }
+                onClicked: {
+                    if (root.cfg.clickAction === "stopwatch") {
+                        stage.pomoMode = false; stage.pomoRunning = false
+                        if (!stage.swMode) { stage.swMode = true; stage.swRunning = true; stage.swLastTick = Date.now() }
+                        else { stage.swRunning = !stage.swRunning; stage.swLastTick = Date.now() }
+                    } else if (root.cfg.clickAction === "pomodoro") {
+                        stage.swMode = false; stage.swRunning = false
+                        if (!stage.pomoMode) { stage.pomoMode = true; stage.pomoDone = false; stage.pomoRemMs = (root.cfg.pomodoroMinutes || 25) * 60000; stage.pomoRunning = true; stage.pomoLastTick = Date.now() }
+                        else { stage.pomoRunning = !stage.pomoRunning; stage.pomoLastTick = Date.now() }
+                    } else if (root.cfg.clickAction === "calendar") { calPopup.visible ? calPopup.close() : calPopup.open() }
+                }
+            }
+            Canvas {
+                id: ringCanvas; anchors.fill: parent; antialiasing: true
+                visible: root.cfg.showRings; opacity: root.cfg.ringOpacity
+                onPaint: {
+                    var ctx = getContext("2d"); ctx.reset(); var s = stage.uScale
+                    if ((root.cfg.glowIntensity || 0) > 0.01) {
+                        var gc = Qt.color(root.effHourColor)
+                        var grad = ctx.createRadialGradient(dial.cx, dial.cy, 8 * s, dial.cx, dial.cy, dial.secR + 48 * s)
+                        grad.addColorStop(0, Qt.rgba(gc.r, gc.g, gc.b, 0.32 * root.cfg.glowIntensity))
+                        grad.addColorStop(0.6, Qt.rgba(gc.r, gc.g, gc.b, 0.10 * root.cfg.glowIntensity))
+                        grad.addColorStop(1, "transparent")
+                        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(dial.cx, dial.cy, dial.secR + 48 * s, 0, Math.PI * 2); ctx.fill()
+                    }
+                    function drawTrack(radius, progress, colStr, steps, is12h) {
+                        steps = steps || 60
+                        var rot = -progress * Math.PI * 2; var st = root.cfg.ringStyle || "kronos"
+                        if (st === "vernier" || st === "arc" || st === "radar") {
+                            ctx.save(); ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius, dial.focusAngle - dial.halfArc, dial.focusAngle + dial.halfArc)
+                            ctx.strokeStyle = colStr; ctx.globalAlpha = (st === "arc" ? 0.55 : 0.25); ctx.lineWidth = Math.max(1, (st === "arc" ? 2.2 : 1.2) * s); ctx.stroke(); ctx.restore()
+                        }
+                        if (st === "arc") return
+                        ctx.save(); var lblPx = Math.max(5, Math.round((st === "kronos" ? 7.8 : 8.5) * s * root.cfg.tickLabelSize))
+                        ctx.font = "600 " + lblPx + "px '" + root.cfg.ringFont + "'"; ctx.textAlign = "center"; ctx.textBaseline = "middle"
+                        var majStep = steps === 12 ? 1 : (steps === 24 ? 2 : 5)
+                        for (var i = 0; i < steps; i++) {
+                            var a = dial.focusAngle + (i / steps) * Math.PI * 2 + rot
+                            var diff = Math.atan2(Math.sin(a - dial.focusAngle), Math.cos(a - dial.focusAngle))
+                            if (Math.abs(diff) > dial.halfArc * 0.96) continue
+                            var fade = dial.halfArc >= Math.PI * 0.98 ? 1.0 : 1.0 - Math.pow(Math.abs(diff) / (dial.halfArc * 0.96), 2.2)
+                            var maj = (i % majStep === 0)
+                            var dispVal = (is12h && i === 0) ? 12 : i
+                            if (st === "vernier" || st === "swiss" || st === "radar") {
+                                var off = (st === "swiss" && maj ? 6 : (st === "radar" && maj ? 7 : (maj ? 4 : 2))) * s
+                                ctx.beginPath(); ctx.moveTo(dial.cx + Math.cos(a) * (radius - off), dial.cy + Math.sin(a) * (radius - off))
+                                ctx.lineTo(dial.cx + Math.cos(a) * (radius + off), dial.cy + Math.sin(a) * (radius + off))
+                                ctx.strokeStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.9 : 0.4); ctx.lineWidth = Math.max(1, (st === "swiss" && maj ? 2.6 : (maj ? 1.5 : 1.0)) * s); ctx.stroke()
+                                if (((st === "radar") ? (i % 15 === 0) : maj) && root.cfg.showTickLabels) {
+                                    var lr = radius - (12 + 3 * root.cfg.tickLabelSize) * s
+                                    ctx.save(); ctx.translate(dial.cx + Math.cos(a) * lr, dial.cy + Math.sin(a) * lr); ctx.rotate(a + Math.PI / 2)
+                                    ctx.fillStyle = colStr; ctx.globalAlpha = fade * 0.9; ctx.fillText(dispVal < 10 ? "0" + dispVal : "" + dispVal, 0, 0); ctx.restore()
+                                }
+                            } else {
+                                var dotR = (st === "dots" && maj ? 2.4 : (maj ? 1.9 : 1.3)) * s
+                                ctx.beginPath(); ctx.arc(dial.cx + Math.cos(a) * radius, dial.cy + Math.sin(a) * radius, dotR, 0, Math.PI * 2)
+                                ctx.fillStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.95 : 0.55); ctx.fill()
+                                if (st === "kronos" && root.cfg.showTickLabels) {
+                                    var lr2 = radius - (9 + 2.5 * root.cfg.tickLabelSize) * s
+                                    ctx.save(); ctx.translate(dial.cx + Math.cos(a) * lr2, dial.cy + Math.sin(a) * lr2); ctx.rotate(a + Math.PI / 2)
+                                    ctx.fillStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.95 : 0.72); ctx.fillText(dispVal < 10 ? "0" + dispVal : "" + dispVal, 0, 0); ctx.restore()
+                                }
+                            }
+                        }
+                        ctx.restore()
+                    }
+                    var pulse = 0.55 + 0.45 * Math.sin(Date.now() / 260.0)
+                    var alCol = root.cfg.alertColor || "#ff2a55"
+                    var alOn = root.cfg.enableAlerts !== false
+                    var ldLim = (root.cfg.loadAlertPct || 85) / 100.0
+                    var tpLim = root.cfg.tempAlertC || 80
+                    var useCaps = (root.cfg.sysLabelStyle || "capsule") === "capsule"
+                    function drawGauge(radius, frac, colStr, labelStr, symStr, isAlert) {
+                        var c = isAlert ? alCol : colStr
+                        var startA = dial.focusAngle - dial.halfArc * 0.85; var span = dial.halfArc * 1.7
+                        var tipA = startA + span * frac
+                        ctx.save(); ctx.lineCap = "round"; ctx.lineWidth = Math.max(1.5, (isAlert ? root.cfg.sysRingWidth * 1.25 : root.cfg.sysRingWidth) * s)
+                        ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius, startA, startA + span); ctx.strokeStyle = c; ctx.globalAlpha = isAlert ? 0.28 : 0.18; ctx.stroke()
+                        if (frac > 0.005) { ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius, startA, tipA); ctx.globalAlpha = isAlert ? pulse : 0.9; ctx.stroke() }
+                        if (useCaps) {
+                            var px = dial.cx + Math.cos(tipA) * radius; var py = dial.cy + Math.sin(tipA) * radius
+                            var fPx = Math.max(6, Math.round(7.5 * s))
+                            ctx.font = "700 " + fPx + "px '" + root.cfg.ringFont + "'"
+                            var tw = ctx.measureText(symStr).width
+                            var pw = tw + 11 * s; var ph = 14 * s; var pr = ph * 0.5
+                            ctx.globalAlpha = isAlert ? pulse : 0.96
+                            ctx.fillStyle = root.cfg.capsuleFillColor
+                            ctx.beginPath(); ctx.roundedRect(px - pw * 0.5, py - ph * 0.5, pw, ph, pr, pr); ctx.fill()
+                            ctx.lineWidth = Math.max(1.0, 1.1 * s); ctx.strokeStyle = c; ctx.stroke()
+                            if ((root.cfg.capsuleStyle || "double") === "double") {
+                                ctx.lineWidth = Math.max(0.6, 0.7 * s); ctx.globalAlpha = 0.55
+                                ctx.beginPath(); ctx.roundedRect(px - pw * 0.5 + 1.8 * s, py - ph * 0.5 + 1.8 * s, pw - 3.6 * s, ph - 3.6 * s, Math.max(1, pr - 1.8 * s), Math.max(1, pr - 1.8 * s)); ctx.stroke()
+                            }
+                            ctx.globalAlpha = 1.0; ctx.fillStyle = isAlert ? c : root.cfg.capsuleTextColor
+                            ctx.textAlign = "center"; ctx.textBaseline = "middle"
+                            ctx.fillText(symStr, px, py + 0.4 * s)
+                        } else {
+                            var endA = startA + span + 0.09
+                            ctx.font = "700 " + Math.max(6, Math.round(7.5 * s)) + "px '" + root.cfg.ringFont + "'"
+                            ctx.fillStyle = c; ctx.globalAlpha = isAlert ? pulse : 0.85; ctx.textAlign = "center"; ctx.textBaseline = "middle"
+                            ctx.fillText((isAlert ? "! " : "") + labelStr, dial.cx + Math.cos(endA) * radius, dial.cy + Math.sin(endA) * radius)
+                        }
+                        ctx.restore()
+                    }
+                    drawTrack(dial.minR, stage.minFrac, root.cfg.minuteRingColor, 60, false)
+                    var outerR = dial.minR
+                    if (root.cfg.showSeconds || stage.swMode || stage.pomoMode) { outerR = dial.secR; drawTrack(outerR, stage.secFrac, root.cfg.secondRingColor, 60, false) }
+                    var step = root.cfg.sysRingGap * s
+                    if (root.cfg.showCpuRing) { outerR += step; drawGauge(outerR, stage.cpuFrac, root.effCpuColor, "CPU " + Math.round(stage.cpuFrac * 100) + "%", "⚙ " + Math.round(stage.cpuFrac * 100) + "%", alOn && stage.cpuFrac >= ldLim) }
+                    if (root.cfg.showRamRing) { outerR += step; drawGauge(outerR, stage.ramFrac, root.cfg.ramRingColor, "RAM " + Math.round(stage.ramFrac * 100) + "%", "▦ " + Math.round(stage.ramFrac * 100) + "%", alOn && stage.ramFrac >= ldLim) }
+                    if (root.cfg.showBatRing && stage.hasBat) { outerR += step; drawGauge(outerR, stage.batFrac, root.cfg.batRingColor, "BAT " + Math.round(stage.batFrac * 100) + "%", "⚡ " + Math.round(stage.batFrac * 100) + "%", alOn && stage.batDischarging && stage.batFrac <= 0.20) }
+                    if (root.cfg.showGpuRing) { outerR += step; drawGauge(outerR, stage.gpuFrac, root.cfg.gpuRingColor, "GPU " + Math.round(stage.gpuFrac * 100) + "%", "◈ " + Math.round(stage.gpuFrac * 100) + "%", alOn && stage.gpuFrac >= ldLim) }
+                    if (root.cfg.showTempRing) { outerR += step; drawGauge(outerR, stage.tempFrac, root.cfg.tempRingColor, Math.round(stage.tempVal) + "°C", "🌡 " + Math.round(stage.tempVal) + "°", alOn && stage.tempVal >= tpLim) }
+                    if (root.cfg.showNetRing) { outerR += step; drawGauge(outerR, stage.netFrac, root.cfg.netRingColor, "NET " + stage.fmtBytes(stage.netBytes), "⇅ " + stage.fmtBytes(stage.netBytes).replace("/s", ""), false) }
+                    if (root.cfg.showDiskRing) { outerR += step; drawGauge(outerR, stage.diskFrac, root.cfg.diskRingColor, "IO " + stage.fmtBytes(stage.diskBytes), "⛁ " + stage.fmtBytes(stage.diskBytes).replace("/s", ""), false) }
+                }
+            }
+            Column {
+                anchors.left: parent.left; anchors.leftMargin: dial.cx + root.cfg.hourOffsetX * stage.uScale
+                anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: root.cfg.hourOffsetY * stage.uScale
+                spacing: root.cfg.dateGap * stage.uScale
+                Text {
+                    visible: root.cfg.showHourRing || (root.cfg.showCenterHour !== false)
+                    readonly property int h24: stage.now.getHours(); readonly property int h12: (h24 % 12 === 0) ? 12 : (h24 % 12)
+                    readonly property int swHrs: Math.floor(stage.swElapsedMs / 3600000); readonly property int pmHrs: Math.floor(stage.pomoRemMs / 3600000)
+                    readonly property string dateNumStr: Qt.formatDate(stage.now, "dd")
+                    readonly property bool asDate: root.cfg.showHourRing && !stage.swMode && !stage.pomoMode
+                    text: asDate ? dateNumStr : (stage.pomoMode ? (pmHrs < 10 ? "0" + pmHrs : "" + pmHrs) : (stage.swMode ? (swHrs < 10 ? "0" + swHrs : "" + swHrs) : (root.cfg.use24h ? (h24 < 10 ? "0" + h24 : "" + h24) : (h12 < 10 ? "0" + h12 : "" + h12))))
+                    color: root.effHourColor; font.family: root.cfg.hourFont; font.pixelSize: Math.max(14, Math.round(96 * stage.uScale)); font.weight: Font.Black; renderType: Text.QtRendering
+                    style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.35)
+                }
+                Column {
+                    visible: root.cfg.showDate && !stage.swMode && !stage.pomoMode; spacing: 2 * stage.uScale; leftPadding: 4 * stage.uScale
+                    Text { text: Qt.formatDate(stage.now, root.cfg.showHourRing ? "MMM yyyy" : "d MMM yyyy").toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.85; font.pixelSize: Math.max(7, Math.round(12 * stage.uScale)); font.letterSpacing: 2 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { text: Qt.formatDate(stage.now, "dddd").toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; font.pixelSize: Math.max(9, Math.round(20 * stage.uScale)); font.weight: Font.Bold; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { visible: !root.cfg.use24h; text: stage.now.getHours() >= 12 ? "P M" : "A M"; color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.8; font.pixelSize: Math.max(7, Math.round(10 * stage.uScale)); font.letterSpacing: 2.5 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { visible: root.cfg.showWorldClock; text: stage.worldTimeStr(stage.now); color: root.effHourColor; font.family: root.cfg.ringFont; font.pixelSize: Math.max(7, Math.round(10.5 * stage.uScale)); font.weight: Font.Bold; font.letterSpacing: 1.5 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { visible: (root.cfg.customTagline || "").length > 0; text: root.cfg.customTagline.toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.75; font.pixelSize: Math.max(7, Math.round(9.5 * stage.uScale)); font.letterSpacing: 2.0 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                }
+                Column {
+                    visible: stage.swMode; spacing: 6 * stage.uScale; leftPadding: 4 * stage.uScale
+                    Text { readonly property int cs: Math.floor((stage.swElapsedMs % 1000) / 10); text: "CHRONO  ." + (cs < 10 ? "0" + cs : cs); color: root.cfg.dateColor; font.family: root.cfg.dateFont; font.pixelSize: Math.max(8, Math.round(14 * stage.uScale)); font.weight: Font.Bold; font.letterSpacing: 1.5 * stage.uScale }
+                    Row {
+                        spacing: 6 * stage.uScale
+                        Rectangle {
+                            width: 54 * stage.uScale; height: 22 * stage.uScale; radius: height / 2; color: root.cfg.capsuleFillColor; border.color: root.effBorderColor; border.width: 1
+                            Text { anchors.centerIn: parent; text: stage.swRunning ? "PAUSE" : "START"; color: root.cfg.capsuleTextColor; font.pixelSize: Math.max(7, Math.round(9.5 * stage.uScale)); font.weight: Font.Bold }
+                            MouseArea { anchors.fill: parent; onClicked: { stage.swRunning = !stage.swRunning; stage.swLastTick = Date.now() } }
+                        }
+                        Rectangle {
+                            width: 50 * stage.uScale; height: 22 * stage.uScale; radius: height / 2; color: root.cfg.capsuleFillColor; border.color: root.effBorderColor; border.width: 1
+                            Text { anchors.centerIn: parent; text: "EXIT"; color: root.cfg.capsuleTextColor; font.pixelSize: Math.max(7, Math.round(9.5 * stage.uScale)); font.weight: Font.Bold }
+                            MouseArea { anchors.fill: parent; onClicked: { stage.swRunning = false; stage.swElapsedMs = 0; stage.swMode = false; ringCanvas.requestPaint() } }
+                        }
+                    }
+                }
+                Column {
+                    visible: stage.pomoMode; spacing: 6 * stage.uScale; leftPadding: 4 * stage.uScale
+                    Text { readonly property int pTotMin: Math.round(stage.pomoRemMs / 60000); text: stage.pomoDone ? "FOCUS COMPLETE!" : ("POMODORO  " + (pTotMin >= 60 ? (Math.floor(pTotMin / 60) + "H " + (pTotMin % 60) + "M") : (pTotMin + "M"))); color: stage.pomoDone ? root.effHourColor : root.cfg.dateColor; font.family: root.cfg.dateFont; font.pixelSize: Math.max(8, Math.round(14 * stage.uScale)); font.weight: Font.Bold; font.letterSpacing: 1.5 * stage.uScale }
+                    Row {
+                        spacing: 6 * stage.uScale
+                        Rectangle {
+                            width: 54 * stage.uScale; height: 22 * stage.uScale; radius: height / 2; color: root.cfg.capsuleFillColor; border.color: root.effBorderColor; border.width: 1
+                            Text { anchors.centerIn: parent; text: stage.pomoRunning ? "PAUSE" : "START"; color: root.cfg.capsuleTextColor; font.pixelSize: Math.max(7, Math.round(9.5 * stage.uScale)); font.weight: Font.Bold }
+                            MouseArea { anchors.fill: parent; onClicked: { if (stage.pomoDone) { stage.pomoDone = false; stage.pomoRemMs = (root.cfg.pomodoroMinutes || 25) * 60000 } stage.pomoRunning = !stage.pomoRunning; stage.pomoLastTick = Date.now() } }
+                        }
+                        Rectangle {
+                            width: 50 * stage.uScale; height: 22 * stage.uScale; radius: height / 2; color: root.cfg.capsuleFillColor; border.color: root.effBorderColor; border.width: 1
+                            Text { anchors.centerIn: parent; text: "EXIT"; color: root.cfg.capsuleTextColor; font.pixelSize: Math.max(7, Math.round(9.5 * stage.uScale)); font.weight: Font.Bold }
+                            MouseArea { anchors.fill: parent; onClicked: { stage.pomoRunning = false; stage.pomoDone = false; stage.pomoMode = false; ringCanvas.requestPaint() } }
+                        }
+                    }
+                }
+            }
+            readonly property string capSt: root.cfg.capsuleStyle || "double"
+            Rectangle {
+                id: hrCap; visible: root.cfg.showHourRing
+                readonly property real px: dial.cx + Math.cos(dial.focusAngle) * dial.hrR; readonly property real py: dial.cy + Math.sin(dial.focusAngle) * dial.hrR
+                readonly property int h24: stage.now.getHours(); readonly property int h12: (h24 % 12 === 0) ? 12 : (h24 % 12)
+                readonly property int swHrs: Math.floor(stage.swElapsedMs / 3600000); readonly property int pmHrs: Math.floor(stage.pomoRemMs / 3600000)
+                readonly property int hv: stage.pomoMode ? pmHrs : (stage.swMode ? swHrs : (root.cfg.use24h ? h24 : h12))
+                width: 44 * stage.uScale; height: 32 * stage.uScale; x: px - width / 2; y: py - height / 2; radius: height / 2
+                color: dial.capSt === "accent" ? root.effHourColor : root.cfg.capsuleFillColor
+                border.color: minHover.containsMouse || hrHover.containsMouse ? root.effHourColor : root.effBorderColor
+                border.width: dial.capSt === "pill" || dial.capSt === "accent" ? 0 : Math.max(1, (hrHover.containsMouse ? 1.8 : 1.3) * stage.uScale)
+                scale: hrHover.containsMouse ? 1.07 : 1.0; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+                Rectangle {
+                    visible: dial.capSt === "double"; anchors.fill: parent; anchors.margins: Math.max(2, 3 * stage.uScale); radius: height / 2
+                    color: "transparent"; border.color: hrHover.containsMouse ? root.effHourColor : root.effBorderColor; border.width: Math.max(0.8, 0.9 * stage.uScale); opacity: 0.7
+                }
+                MouseArea { id: hrHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton; cursorShape: stage.pomoMode ? Qt.SizeVerCursor : Qt.ArrowCursor; onWheel: (w) => { if (stage.pomoMode) stage.adjustPomoMs((w.angleDelta.y > 0 ? 1 : -1) * 3600000) } }
+                Text { anchors.centerIn: parent; text: hrCap.hv < 10 ? "0" + hrCap.hv : "" + hrCap.hv; color: dial.capSt === "accent" ? "#111113" : root.effHourColor; font.family: root.cfg.ringFont; font.pixelSize: Math.max(9, Math.round(18 * stage.uScale)); font.weight: Font.Black; renderType: Text.QtRendering }
+            }
+            Rectangle {
+                id: minCap; readonly property real px: dial.cx + Math.cos(dial.focusAngle) * dial.minR; readonly property real py: dial.cy + Math.sin(dial.focusAngle) * dial.minR
+                width: (root.cfg.showHourRing ? 40 : 48) * stage.uScale; height: (root.cfg.showHourRing ? 30 : 36) * stage.uScale; x: px - width / 2; y: py - height / 2; radius: height / 2
+                color: dial.capSt === "accent" ? root.effHourColor : root.cfg.capsuleFillColor
+                border.color: minHover.containsMouse ? root.effHourColor : root.effBorderColor
+                border.width: dial.capSt === "pill" || dial.capSt === "accent" ? 0 : Math.max(1, (minHover.containsMouse ? 1.8 : 1.2) * stage.uScale)
+                scale: minHover.containsMouse ? 1.07 : 1.0; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+                Rectangle {
+                    visible: dial.capSt === "double"; anchors.fill: parent; anchors.margins: Math.max(2, 3 * stage.uScale); radius: height / 2
+                    color: "transparent"; border.color: minHover.containsMouse ? root.effHourColor : root.effBorderColor; border.width: Math.max(0.8, 0.9 * stage.uScale); opacity: 0.7
+                }
+                MouseArea { id: minHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton; cursorShape: stage.pomoMode ? Qt.SizeVerCursor : Qt.ArrowCursor; onWheel: (w) => { if (stage.pomoMode) stage.adjustPomoMs((w.angleDelta.y > 0 ? 1 : -1) * 60000) } }
+                Text { anchors.centerIn: parent; text: stage.dispMin < 10 ? "0" + stage.dispMin : "" + stage.dispMin; color: dial.capSt === "accent" ? "#111113" : root.cfg.capsuleTextColor; font.family: root.cfg.ringFont; font.pixelSize: Math.max(8, Math.round(17 * stage.uScale)); font.weight: Font.Bold; renderType: Text.QtRendering }
+            }
+            Rectangle {
+                id: secCap; visible: root.cfg.showSeconds || stage.swMode || stage.pomoMode; readonly property real px: dial.cx + Math.cos(dial.focusAngle) * dial.secR; readonly property real py: dial.cy + Math.sin(dial.focusAngle) * dial.secR
+                width: (root.cfg.showHourRing ? 34 : 38) * stage.uScale; height: (root.cfg.showHourRing ? 26 : 28) * stage.uScale; x: px - width / 2; y: py - height / 2; radius: height / 2
+                color: dial.capSt === "accent" ? Qt.darker(root.effHourColor, 1.15) : root.cfg.capsuleFillColor
+                border.color: secHover.containsMouse ? root.effHourColor : root.effBorderColor
+                border.width: dial.capSt === "pill" || dial.capSt === "accent" ? 0 : Math.max(1, (secHover.containsMouse ? 1.6 : 1.0) * stage.uScale)
+                scale: secHover.containsMouse ? 1.07 : 1.0; Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutQuad } }
+                Rectangle {
+                    visible: dial.capSt === "double"; anchors.fill: parent; anchors.margins: Math.max(1.8, 2.5 * stage.uScale); radius: height / 2
+                    color: "transparent"; border.color: secHover.containsMouse ? root.effHourColor : root.effBorderColor; border.width: Math.max(0.7, 0.8 * stage.uScale); opacity: 0.7
+                }
+                MouseArea { id: secHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton; cursorShape: stage.pomoMode ? Qt.SizeVerCursor : Qt.ArrowCursor; onWheel: (w) => { if (stage.pomoMode) stage.adjustPomoMs((w.angleDelta.y > 0 ? 1 : -1) * 5000) } }
+                Text { anchors.centerIn: parent; text: stage.dispSec < 10 ? "0" + stage.dispSec : "" + stage.dispSec; color: dial.capSt === "accent" ? "#111113" : root.cfg.capsuleTextColor; font.family: root.cfg.ringFont; font.pixelSize: Math.max(7, Math.round(13 * stage.uScale)); font.weight: Font.Medium; renderType: Text.QtRendering }
+            }
+               Rectangle {
+                id: sensorTip
+                visible: stage.hoveredSensorText !== ""
+                opacity: visible ? 1.0 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 120 } }
+                width: tipTxt.implicitWidth + 18 * stage.uScale
+                height: 22 * stage.uScale; radius: height * 0.5
+                x: Math.max(4, Math.min(dial.width - width - 4, stage.hoverX - width * 0.5))
+                y: Math.max(4, stage.hoverY - height - 12 * stage.uScale)
+                color: Qt.rgba(0.07, 0.08, 0.10, 0.95)
+                border.color: stage.hoveredSensorColor; border.width: Math.max(1.0, 1.2 * stage.uScale)
+                Text {
+                    id: tipTxt; anchors.centerIn: parent; text: stage.hoveredSensorText
+                    color: "#ffffff"; font.family: root.cfg.ringFont
+                    font.pixelSize: Math.max(7, Math.round(9.5 * stage.uScale)); font.weight: Font.Bold; font.letterSpacing: 1.0 * stage.uScale
+                }
+            }
+        }
+    }
+}

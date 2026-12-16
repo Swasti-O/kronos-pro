@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Swasti-O",
+                "Email": "Swasti-O@https://github.com"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Orbital mechanical clock with native color pickers and true 1:1 scaling",
+        "Icon": "preferences-system-time",
+        "Id": "com.asuslpkde.kronospro",
+        "Name": "Kronos Pro",
+        "Version": "2.9",
+        "Website": "https://github.com"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}

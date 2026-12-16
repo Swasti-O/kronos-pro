@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://kde.org" xmlns:xsi="http://w3.org" xsi:schemaLocation="http://kde.org http://kde.org">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="syncPlasmaAccent" type="Bool"><default>true</default></entry>
+    <entry name="use24h" type="Bool"><default>false</default></entry>
+    <entry name="showSeconds" type="Bool"><default>true</default></entry>
+    <entry name="smoothSweep" type="Bool"><default>true</default></entry>
+    <entry name="showDate" type="Bool"><default>true</default></entry>
+    <entry name="showWorldClock" type="Bool"><default>true</default></entry>
+    <entry name="worldTzLabel" type="String"><default>UTC</default></entry>
+    <entry name="worldTzOffsetMin" type="Int"><default>0</default></entry>
+    <entry name="customTagline" type="String"><default></default></entry>
+    <entry name="showShadow" type="Bool"><default>true</default></entry>
+    <entry name="glowIntensity" type="Double"><default>0.25</default></entry>
+    <entry name="hourFont" type="String"><default>Sans Serif</default></entry>
+    <entry name="dateFont" type="String"><default>Sans Serif</default></entry>
+    <entry name="ringFont" type="String"><default>Sans Serif</default></entry>
+    <entry name="clickAction" type="String"><default>stopwatch</default></entry>
+    <entry name="pomodoroMinutes" type="Int"><default>25</default></entry>
+    <entry name="hourColor" type="String"><default>#5b859c</default></entry>
+    <entry name="dateColor" type="String"><default>#ffffff</default></entry>
+    <entry name="minuteRingColor" type="String"><default>#ffffff</default></entry>
+    <entry name="secondRingColor" type="String"><default>#88ffffff</default></entry>
+    <entry name="capsuleTextColor" type="String"><default>#ffffff</default></entry>
+    <entry name="capsuleFillColor" type="String"><default>#eb1c1c1e</default></entry>
+    <entry name="capsuleBorderColor" type="String"><default>#73ffffff</default></entry>
+    <entry name="position" type="String"><default>bottom-left</default></entry>
+    <entry name="edgeMargin" type="Int"><default>0</default></entry>
+    <entry name="capsuleStyle" type="String"><default>double</default></entry>
+    <entry name="ringStyle" type="String"><default>kronos</default></entry>
+    <entry name="showHourRing" type="Bool"><default>false</default></entry>
+    <entry name="showCenterHour" type="Bool"><default>true</default></entry>
+    <entry name="hourRingColor" type="String"><default>#88ffffff</default></entry>
+    <entry name="showRings" type="Bool"><default>true</default></entry>
+    <entry name="showTickLabels" type="Bool"><default>true</default></entry>
+    <entry name="ringDiameter" type="Double"><default>0.30</default></entry>
+    <entry name="ringGap" type="Int"><default>30</default></entry>
+    <entry name="arcSweepDeg" type="Int"><default>234</default></entry>
+    <entry name="ringOpacity" type="Double"><default>1.00</default></entry>
+    <entry name="focusAngleDeg" type="Int"><default>135</default></entry>
+    <entry name="tickLabelSize" type="Double"><default>1.00</default></entry>
+    <entry name="hourOffsetX" type="Int"><default>-12</default></entry>
+    <entry name="hourOffsetY" type="Int"><default>-18</default></entry>
+    <entry name="dateGap" type="Int"><default>4</default></entry>
+    <entry name="enableAlerts" type="Bool"><default>true</default></entry>
+    <entry name="alertColor" type="String"><default>#ff2a55</default></entry>
+    <entry name="loadAlertPct" type="Int"><default>85</default></entry>
+    <entry name="tempAlertC" type="Int"><default>80</default></entry>
+    <entry name="showCpuRing" type="Bool"><default>true</default></entry>
+    <entry name="showRamRing" type="Bool"><default>true</default></entry>
+    <entry name="showBatRing" type="Bool"><default>true</default></entry>
+    <entry name="showGpuRing" type="Bool"><default>false</default></entry>
+    <entry name="showTempRing" type="Bool"><default>false</default></entry>
+    <entry name="showNetRing" type="Bool"><default>false</default></entry>
+    <entry name="showDiskRing" type="Bool"><default>false</default></entry>
+    <entry name="sysLabelStyle" type="String"><default>capsule</default></entry>
+    <entry name="sysRingGap" type="Int"><default>12</default></entry>
+    <entry name="sysRingWidth" type="Double"><default>3.0</default></entry>
+    <entry name="cpuRingColor" type="String"><default>#4cc9f0</default></entry>
+    <entry name="ramRingColor" type="String"><default>#f72585</default></entry>
+    <entry name="batRingColor" type="String"><default>#4ade80</default></entry>
+    <entry name="gpuRingColor" type="String"><default>#a855f7</default></entry>
+    <entry name="tempRingColor" type="String"><default>#fb923c</default></entry>
+    <entry name="netRingColor" type="String"><default>#38bdf8</default></entry>
+    <entry name="diskRingColor" type="String"><default>#facc15</default></entry>
+  </group>
+</kcfg>
