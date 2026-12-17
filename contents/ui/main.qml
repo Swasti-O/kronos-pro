@@ -205,6 +205,8 @@ PlasmoidItem {
             readonly property real focusAngle: root.cfg.focusAngleDeg * Math.PI / 180.0
             readonly property real effArcDeg: root.cfg.arcSweepDeg === 0 ? 234 : root.cfg.arcSweepDeg
             readonly property real halfArc: (effArcDeg * 0.5) * Math.PI / 180.0
+            readonly property real sysEffArcDeg: (root.cfg.sysArcSweepDeg || 0) === 0 ? 234 : root.cfg.sysArcSweepDeg
+            readonly property real sysHalfArc: (sysEffArcDeg * 0.5) * Math.PI / 180.0
 
             MouseArea {
                 anchors.fill: parent; hoverEnabled: true
@@ -216,7 +218,7 @@ PlasmoidItem {
                     var dist = Math.hypot(dx, dy); var s = stage.uScale
                     var outerR = dial.sysR
                     var step = root.cfg.sysRingGap * s; var hitTol = Math.max(8 * s, step * 0.48)
-                    var startA = dial.focusAngle - dial.halfArc * 0.85; var span = dial.halfArc * 1.7
+                    var startA = dial.focusAngle - dial.sysHalfArc * 0.85; var span = dial.sysHalfArc * 1.7
                     var mAng = Math.atan2(dy, dx)
                     var relA = Math.atan2(Math.sin(mAng - startA), Math.cos(mAng - startA))
                     if (relA < 0) relA += Math.PI * 2
@@ -312,7 +314,7 @@ PlasmoidItem {
                     var useCaps = (root.cfg.sysLabelStyle || "capsule") === "capsule"
                     function drawGauge(radius, frac, colStr, labelStr, symStr, isAlert) {
                         var c = isAlert ? alCol : colStr
-                        var startA = dial.focusAngle - dial.halfArc * 0.85; var span = dial.halfArc * 1.7
+                        var startA = dial.focusAngle - dial.sysHalfArc * 0.85; var span = dial.sysHalfArc * 1.7
                         var tipA = startA + span * frac
                         ctx.save(); ctx.lineCap = "round"; ctx.lineWidth = Math.max(1.5, (isAlert ? root.cfg.sysRingWidth * 1.25 : root.cfg.sysRingWidth) * s)
                         ctx.beginPath(); ctx.arc(dial.scx, dial.scy, radius, startA, startA + span); ctx.strokeStyle = c; ctx.globalAlpha = isAlert ? 0.28 : 0.18; ctx.stroke()
@@ -438,7 +440,7 @@ PlasmoidItem {
                     property real sx: 0; property real sy: 0; property int ox: 0; property int oy: 0
                     onPressed: (m) => { var pt = mapToItem(dial, m.x, m.y); sx = pt.x; sy = pt.y; ox = root.cfg.sysOffsetX || 0; oy = root.cfg.sysOffsetY || 0 }
                     onPositionChanged: (m) => { if (!pressed) return; var pt = mapToItem(dial, m.x, m.y); root.cfg.sysOffsetX = Math.max(-240, Math.min(240, Math.round(ox + (pt.x - sx) / stage.uScale))); root.cfg.sysOffsetY = Math.max(-240, Math.min(240, Math.round(oy + (pt.y - sy) / stage.uScale))); ringCanvas.requestPaint() }
-                    onWheel: (w) => { if (w.modifiers & Qt.ShiftModifier) { var g = w.angleDelta.y > 0 ? 1 : -1; root.cfg.sysRingGap = Math.max(6, Math.min(40, Math.round((root.cfg.sysRingGap || 12) + g))); } else { var d = w.angleDelta.y > 0 ? 0.01 : -0.01; root.cfg.sysDiameter = Math.max(0.15, Math.min(0.52, Number(((root.cfg.sysDiameter || 0.40) + d).toFixed(2)))); } ringCanvas.requestPaint() }
+                    onWheel: (w) => { if (w.modifiers & Qt.ControlModifier) { var a = w.angleDelta.y > 0 ? 4 : -4; root.cfg.sysArcSweepDeg = Math.max(20, Math.min(360, Math.round(((root.cfg.sysArcSweepDeg || 234)) + a))); } else if (w.modifiers & Qt.ShiftModifier) { var g = w.angleDelta.y > 0 ? 1 : -1; root.cfg.sysRingGap = Math.max(6, Math.min(40, Math.round((root.cfg.sysRingGap || 12) + g))); } else { var d = w.angleDelta.y > 0 ? 0.01 : -0.01; root.cfg.sysDiameter = Math.max(0.15, Math.min(0.52, Number(((root.cfg.sysDiameter || 0.40) + d).toFixed(2)))); } ringCanvas.requestPaint() }
                 }
             }
 
@@ -453,7 +455,7 @@ PlasmoidItem {
                     property real sx: 0; property real sy: 0; property int ox: 0; property int oy: 0
                     onPressed: (m) => { var pt = mapToItem(dial, m.x, m.y); sx = pt.x; sy = pt.y; ox = root.cfg.ringOffsetX || 0; oy = root.cfg.ringOffsetY || 0 }
                     onPositionChanged: (m) => { if (!pressed) return; var pt = mapToItem(dial, m.x, m.y); root.cfg.ringOffsetX = Math.max(-240, Math.min(240, Math.round(ox + (pt.x - sx) / stage.uScale))); root.cfg.ringOffsetY = Math.max(-240, Math.min(240, Math.round(oy + (pt.y - sy) / stage.uScale))); ringCanvas.requestPaint() }
-                    onWheel: (w) => { if (w.modifiers & Qt.ShiftModifier) { var g = w.angleDelta.y > 0 ? 1 : -1; root.cfg.ringGap = Math.max(12, Math.min(80, Math.round((root.cfg.ringGap || 30) + g))); } else { var d = w.angleDelta.y > 0 ? 0.01 : -0.01; root.cfg.ringDiameter = Math.max(0.15, Math.min(0.48, Number(((root.cfg.ringDiameter || 0.34) + d).toFixed(2)))); } ringCanvas.requestPaint() }
+                    onWheel: (w) => { if (w.modifiers & Qt.ControlModifier) { var a = w.angleDelta.y > 0 ? 4 : -4; root.cfg.arcSweepDeg = Math.max(20, Math.min(360, Math.round(((root.cfg.arcSweepDeg || 234)) + a))); } else if (w.modifiers & Qt.ShiftModifier) { var g = w.angleDelta.y > 0 ? 1 : -1; root.cfg.ringGap = Math.max(12, Math.min(80, Math.round((root.cfg.ringGap || 30) + g))); } else { var d = w.angleDelta.y > 0 ? 0.01 : -0.01; root.cfg.ringDiameter = Math.max(0.15, Math.min(0.48, Number(((root.cfg.ringDiameter || 0.34) + d).toFixed(2)))); } ringCanvas.requestPaint() }
                 }
             }
 

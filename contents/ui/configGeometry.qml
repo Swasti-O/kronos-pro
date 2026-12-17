@@ -18,6 +18,7 @@ KCM.SimpleKCM {
     property alias cfg_ringGap: ringGap.value
     property alias cfg_sysRingGap: sysRingGap.value
     property alias cfg_arcSweepDeg: arcSweepDeg.value
+    property alias cfg_sysArcSweepDeg: sysArcSweepDeg.value
     property alias cfg_ringOpacity: ringOpacity.value
     property alias cfg_focusAngleDeg: focusAngleDeg.value
     property alias cfg_tickLabelSize: tickLabelSize.value
@@ -79,7 +80,7 @@ KCM.SimpleKCM {
             model: posList; textRole: "label"; currentIndex: posIndex()
             onActivated: {
                 var p = posList[currentIndex]
-                cfg_position = p.val; focusAngleDeg.value = p.ang; arcSweepDeg.value = p.arc; hourOffsetX.value = p.ox; hourOffsetY.value = p.oy
+                cfg_position = p.val; focusAngleDeg.value = p.ang; arcSweepDeg.value = p.arc; sysArcSweepDeg.value = p.arc; hourOffsetX.value = p.ox; hourOffsetY.value = p.oy
             }
         }
         RowLayout {
@@ -111,6 +112,7 @@ KCM.SimpleKCM {
         RowLayout { Kirigami.FormData.label: i18n("Ring spacing:"); QQC2.Slider { id: ringGap; from: 12; to: 80; stepSize: 1 } QQC2.Label { text: Math.round(ringGap.value) + " px" } }
         RowLayout { Kirigami.FormData.label: i18n("Sensor ring spacing:"); QQC2.Slider { id: sysRingGap; from: 6; to: 40; stepSize: 1 } QQC2.Label { text: Math.round(sysRingGap.value) + " px" } }
         RowLayout { Kirigami.FormData.label: i18n("Ring arc:"); QQC2.Slider { id: arcSweepDeg; from: 0; to: 360; stepSize: 2 } QQC2.Label { text: Math.round(arcSweepDeg.value) + "°" } }
+        RowLayout { Kirigami.FormData.label: i18n("Sensor ring arc:"); QQC2.Slider { id: sysArcSweepDeg; from: 0; to: 360; stepSize: 2 } QQC2.Label { text: Math.round(sysArcSweepDeg.value) + "°" } }
         RowLayout { Kirigami.FormData.label: i18n("Ring opacity:"); QQC2.Slider { id: ringOpacity; from: 0.0; to: 1.0; stepSize: 0.02 } QQC2.Label { text: ringOpacity.value.toFixed(2) } }
         RowLayout { Kirigami.FormData.label: i18n("Rotation offset:"); QQC2.Slider { id: focusAngleDeg; from: 0; to: 355; stepSize: 5 } QQC2.Label { text: Math.round(focusAngleDeg.value) + "°" } }
         RowLayout { Kirigami.FormData.label: i18n("Tick label size:"); QQC2.Slider { id: tickLabelSize; from: 0.50; to: 2.00; stepSize: 0.05 } QQC2.Label { text: tickLabelSize.value.toFixed(2) } }

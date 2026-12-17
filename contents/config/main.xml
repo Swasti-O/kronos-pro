@@ -38,6 +38,7 @@
     <entry name="sysDiameter" type="Double"><default>0.38</default></entry>
     <entry name="ringGap" type="Int"><default>30</default></entry>
     <entry name="arcSweepDeg" type="Int"><default>234</default></entry>
+    <entry name="sysArcSweepDeg" type="Int"><default>234</default></entry>
     <entry name="ringOpacity" type="Double"><default>1.00</default></entry>
     <entry name="focusAngleDeg" type="Int"><default>135</default></entry>
     <entry name="tickLabelSize" type="Double"><default>1.00</default></entry>

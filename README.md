@@ -8,10 +8,11 @@
 
 ## What's New in v3.1
 * **Interactive Mouse Drag-and-Drop Canvas Mode:** Toggle *Interactive mouse drag-and-drop mode* in *Geometry & Layout* to grab and drag the **Clock Rings**, **Telemetry Sensor Rings**, and **Hour/Date Typography** directly on your desktop, complete with a floating **`✓ DONE EDITING`** lock pill.
-* **Live Scroll-Wheel Resizing & `Shift + Scroll` Spacing:**
+* **Live Scroll-Wheel Resizing, Spacing & Arc Sweeping:**
   * **Scroll** over **Clock Rings**, **Sensors**, or **Date** handles to resize each group's diameter or text scale independently.
-  * **`Shift + Scroll`** over **Clock Rings** or **Sensors** to adjust ring spacing live, or over **Date** to resize the hero center digits independently.
-* **Decoupled Sensor Ring Diameter & Spacing:** Separate **Sensor ring diameter** (`0.15`–`0.52`) and **Sensor ring spacing** (`6 px`–`40 px`) controls so telemetry arcs scale and space independently from the clock dial.
+  * **`Shift + Scroll`** over **Clock Rings** or **Sensors** to adjust ring spacing live, or over **Date** to resize the hero center digits (`Hero digit size`) independently.
+  * **`Ctrl + Scroll`** over **Clock Rings** or **Sensors** to sweep each group's arc angle (`20°`–`360°`) independently on the canvas.
+* **Fully Decoupled Clock & Sensor Geometry:** Independent sliders for **Sensor ring diameter** (`0.15`–`0.52`), **Sensor ring spacing** (`6 px`–`40 px`), and **Sensor ring arc** (`0°`–`360°`) so telemetry arcs scale, space, and sweep independently from the clock dial.
 
 ## Highlights & Features
 * **Triple-Ring & Classic Dial Modes:** Choose between the two-ring layout (`Minute` + `Second` rings with oversized center `Hour` typography) or **Triple-Ring Mode** (`Hour` + `Minute` + `Second` concentric rings with hero `Date` typography in the center hub).
