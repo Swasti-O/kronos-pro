@@ -1,4 +1,4 @@
-# Kronos Pro (v2.9) — KDE Plasma 6 Orbital Chronograph Widget
+# Kronos Pro (v3.0) — KDE Plasma 6 Orbital Chronograph Widget
 
 **Kronos Pro** is a highly customizable, watch-inspired orbital clock, productivity timer, and real-time hardware telemetry widget engineered natively for **KDE Plasma 6**.
 
@@ -6,7 +6,12 @@
 | :---: | :---: |
 | ![Kronos Pro Dial Preview](preview.png) | ![Kronos Pro Interactive Mode](preview-features.png) |
 
-## Highlights & Features (v2.9)
+## What's New in v3.0
+* **Independent Multi-Group X/Y Positioning:** Independently offset the **Clock Rings**, **Telemetry Sensor Rings**, and **Hour/Date Readout** (`-180 px` to `+180 px`) to build eccentric tourbillon layouts, split-corner compositions, or custom asymmetric dials without moving elements as a single rigid block.
+* **Date Typography Scaling:** New **Date text size** multiplier (`0.50×` – `2.00×`) in *Geometry & Layout* to scale the date, weekday, AM/PM indicator, world clock, and custom tagline independently of the center hero digits.
+* **Enhanced Triple-Ring Inner Hour Track:** Full 12-hour / 24-hour inner track ring with crisp vernier ticks and clear capsule separation inside the Minute and Second rings.
+
+## Highlights & Features
 * **Triple-Ring & Classic Dial Modes:** Choose between the iconic two-ring layout (`Minute` + `Second` rings with oversized center `Hour` typography) or **Triple-Ring Mode** (`Hour` + `Minute` + `Second` concentric rings with hero `Date` typography in the center hub).
 * **6 Dial Styles & 4 Capsule Bezel Styles:** Mix and match *Original Kronos*, *Classic Vernier*, *Minimalist Dots*, *Swiss Railway*, *Radar Crosshair*, and *Solid Arc* tracks with *Double Chronograph Bezel*, *Classic Single Border*, *Minimalist Borderless Pill*, or *Solid Accent Badge* capsules.
 * **7 Live System Telemetry Rings + Moving Symbol Pills:** Monitor **CPU**, **RAM**, **Battery**, **GPU**, **CPU Temperature**, **Network Throughput (`DL + UL`)**, and **Disk I/O** via native `KSysGuard Sensors`, complete with miniature moving symbol pills (`⚙`, `▦`, `⚡`, `◈`, `🌡`, `⇅`, `⛁`) riding each arc tip, interactive hover tooltips, and automatic warning pulses on high load or low battery.
@@ -19,13 +24,13 @@
 ## Installation
 
 ### Method 1: Install via Plasma GUI
-1. Download `kronos-pro-v2.9.plasmoid` from the [Releases](../../releases) page.
+1. Download `kronos-pro-v3.0.plasmoid` from the [Releases](../../releases) page.
 2. Right-click your KDE Plasma desktop and select **Add Widgets...**
-3. Click **Get New Widgets... → Install Widget From Local File...** and select `kronos-pro-v2.9.plasmoid`.
+3. Click **Get New Widgets... → Install Widget From Local File...** and select `kronos-pro-v3.0.plasmoid`.
 
 ### Method 2: Install via Terminal (`kpackagetool6`)
 ```bash
-kpackagetool6 --type Plasma/Applet --install kronos-pro-v2.9.plasmoid
+kpackagetool6 --type Plasma/Applet --install kronos-pro-v3.0.plasmoid
 ```
 *(To upgrade an existing installation, replace `--install` with `--upgrade`.)*
 
