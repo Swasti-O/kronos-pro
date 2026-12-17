@@ -1,5 +1,8 @@
 # Kronos Pro (v3.1) — KDE Plasma 6 Orbital Chronograph Widget
 
+
+> **Looking for Windows 10/11?** Grab the standalone `.exe` / `.msi` desktop app from **[Kronos Pro for Windows](https://github.com/Swasti-O/kronos-pro-windows)**!
+
 **Kronos Pro** is a highly customizable, watch-inspired orbital clock, productivity timer, and real-time hardware telemetry widget engineered natively for **KDE Plasma 6**.
 
 | Triple-Ring Dial & Live Telemetry Pills | Interactive Sapphire Calendar & Pomodoro Crown |
