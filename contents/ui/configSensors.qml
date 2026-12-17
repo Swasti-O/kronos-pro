@@ -38,7 +38,7 @@ KCM.SimpleKCM {
     }
     Kirigami.FormLayout {
         QQC2.ComboBox { Kirigami.FormData.label: i18n("Readout style:"); model: lblModes; textRole: "label"; currentIndex: lblIdx(); onActivated: cfg_sysLabelStyle = lblModes[currentIndex].val }
-        RowLayout { Kirigami.FormData.label: i18n("System ring spacing:"); QQC2.Slider { id: sysRingGap; from: 6; to: 30; stepSize: 1 } QQC2.Label { text: Math.round(sysRingGap.value) + " px" } }
+        RowLayout { Kirigami.FormData.label: i18n("System ring spacing:"); QQC2.Slider { id: sysRingGap; from: 6; to: 40; stepSize: 1 } QQC2.Label { text: Math.round(sysRingGap.value) + " px" } }
         RowLayout { Kirigami.FormData.label: i18n("Arc thickness:"); QQC2.Slider { id: sysRingWidth; from: 1.5; to: 8.0; stepSize: 0.5 } QQC2.Label { text: sysRingWidth.value.toFixed(1) + " px" } }
         QQC2.CheckBox { id: enableAlerts; Kirigami.FormData.label: i18n("Alerts:"); text: i18n("Pulse warning color on high load / temp / low battery") }
         KQuickControls.ColorButton { enabled: enableAlerts.checked; Kirigami.FormData.label: i18n("Alert pulse color:"); showAlphaChannel: true; color: cfg_alertColor; onColorChanged: cfg_alertColor = color.toString() }

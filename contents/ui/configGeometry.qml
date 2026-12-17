@@ -14,7 +14,9 @@ KCM.SimpleKCM {
     property alias cfg_showCenterHour: showCenterHour.checked
     property alias cfg_showTickLabels: showTickLabels.checked
     property alias cfg_ringDiameter: ringDiameter.value
+    property alias cfg_sysDiameter: sysDiameter.value
     property alias cfg_ringGap: ringGap.value
+    property alias cfg_sysRingGap: sysRingGap.value
     property alias cfg_arcSweepDeg: arcSweepDeg.value
     property alias cfg_ringOpacity: ringOpacity.value
     property alias cfg_focusAngleDeg: focusAngleDeg.value
@@ -23,10 +25,12 @@ KCM.SimpleKCM {
     property alias cfg_hourOffsetY: hourOffsetY.value
     property alias cfg_dateGap: dateGap.value
     property alias cfg_dateSize: dateSize.value
+    property alias cfg_hourSize: hourSize.value
     property alias cfg_ringOffsetX: ringOffsetX.value
     property alias cfg_ringOffsetY: ringOffsetY.value
     property alias cfg_sysOffsetX: sysOffsetX.value
     property alias cfg_sysOffsetY: sysOffsetY.value
+    property alias cfg_dragLayoutMode: dragLayoutMode.checked
 
     readonly property var posList: [
         { label: "top-left",      val: "top-left",      ang: 45,  arc: 234, ox: -8,  oy: -12 },
@@ -100,9 +104,12 @@ KCM.SimpleKCM {
         QQC2.CheckBox { id: showHourRing; text: i18n("Hour ring & capsule (Triple-ring mode)") }
         QQC2.CheckBox { id: showCenterHour; text: i18n("Large center hour digits") }
         QQC2.CheckBox { id: showTickLabels; text: i18n("Tick labels (00–59)") }
+        QQC2.CheckBox { id: dragLayoutMode; text: i18n("Interactive mouse drag-and-drop mode") }
 
         RowLayout { Kirigami.FormData.label: i18n("Ring diameter:"); QQC2.Slider { id: ringDiameter; from: 0.15; to: 0.48; stepSize: 0.01 } QQC2.Label { text: ringDiameter.value.toFixed(2) } }
+        RowLayout { Kirigami.FormData.label: i18n("Sensor ring diameter:"); QQC2.Slider { id: sysDiameter; from: 0.15; to: 0.52; stepSize: 0.01 } QQC2.Label { text: sysDiameter.value.toFixed(2) } }
         RowLayout { Kirigami.FormData.label: i18n("Ring spacing:"); QQC2.Slider { id: ringGap; from: 12; to: 80; stepSize: 1 } QQC2.Label { text: Math.round(ringGap.value) + " px" } }
+        RowLayout { Kirigami.FormData.label: i18n("Sensor ring spacing:"); QQC2.Slider { id: sysRingGap; from: 6; to: 40; stepSize: 1 } QQC2.Label { text: Math.round(sysRingGap.value) + " px" } }
         RowLayout { Kirigami.FormData.label: i18n("Ring arc:"); QQC2.Slider { id: arcSweepDeg; from: 0; to: 360; stepSize: 2 } QQC2.Label { text: Math.round(arcSweepDeg.value) + "°" } }
         RowLayout { Kirigami.FormData.label: i18n("Ring opacity:"); QQC2.Slider { id: ringOpacity; from: 0.0; to: 1.0; stepSize: 0.02 } QQC2.Label { text: ringOpacity.value.toFixed(2) } }
         RowLayout { Kirigami.FormData.label: i18n("Rotation offset:"); QQC2.Slider { id: focusAngleDeg; from: 0; to: 355; stepSize: 5 } QQC2.Label { text: Math.round(focusAngleDeg.value) + "°" } }
@@ -110,6 +117,7 @@ KCM.SimpleKCM {
         RowLayout { Kirigami.FormData.label: i18n("Hour/Date X offset:"); QQC2.Slider { id: hourOffsetX; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(hourOffsetX.value) } }
         RowLayout { Kirigami.FormData.label: i18n("Hour/Date Y offset:"); QQC2.Slider { id: hourOffsetY; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(hourOffsetY.value) } }
         RowLayout { Kirigami.FormData.label: i18n("Hour to Date gap:"); QQC2.Slider { id: dateGap; from: -10; to: 40; stepSize: 1 } QQC2.Label { text: Math.round(dateGap.value) + " px" } }
+        RowLayout { Kirigami.FormData.label: i18n("Hero digit size:"); QQC2.Slider { id: hourSize; from: 0.40; to: 2.00; stepSize: 0.05 } QQC2.Label { text: hourSize.value.toFixed(2) } }
         RowLayout { Kirigami.FormData.label: i18n("Date text size:"); QQC2.Slider { id: dateSize; from: 0.50; to: 2.00; stepSize: 0.05 } QQC2.Label { text: dateSize.value.toFixed(2) } }
         RowLayout { Kirigami.FormData.label: i18n("Clock Rings X offset:"); QQC2.Slider { id: ringOffsetX; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(ringOffsetX.value) } }
         RowLayout { Kirigami.FormData.label: i18n("Clock Rings Y offset:"); QQC2.Slider { id: ringOffsetY; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(ringOffsetY.value) } }

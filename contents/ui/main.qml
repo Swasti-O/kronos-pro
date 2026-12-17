@@ -201,6 +201,7 @@ PlasmoidItem {
             readonly property real minR: width * root.cfg.ringDiameter
             readonly property real hrR: Math.max(48 * stage.uScale, minR - root.cfg.ringGap * stage.uScale)
             readonly property real secR: minR + root.cfg.ringGap * stage.uScale
+            readonly property real sysR: width * (root.cfg.sysDiameter || 0.40)
             readonly property real focusAngle: root.cfg.focusAngleDeg * Math.PI / 180.0
             readonly property real effArcDeg: root.cfg.arcSweepDeg === 0 ? 234 : root.cfg.arcSweepDeg
             readonly property real halfArc: (effArcDeg * 0.5) * Math.PI / 180.0
@@ -213,7 +214,7 @@ PlasmoidItem {
                     stage.hoverX = m.x; stage.hoverY = m.y
                     var dx = m.x - dial.scx; var dy = m.y - dial.scy
                     var dist = Math.hypot(dx, dy); var s = stage.uScale
-                    var outerR = (root.cfg.showSeconds || stage.swMode || stage.pomoMode) ? dial.secR : dial.minR
+                    var outerR = dial.sysR
                     var step = root.cfg.sysRingGap * s; var hitTol = Math.max(8 * s, step * 0.48)
                     var startA = dial.focusAngle - dial.halfArc * 0.85; var span = dial.halfArc * 1.7
                     var mAng = Math.atan2(dy, dx)
@@ -230,7 +231,7 @@ PlasmoidItem {
                     var found = ""; var fCol = "#ffffff"
                     for (var i = 0; i < rings.length; i++) {
                         var tipA = startA + span * rings[i].f
-                        var tipDist = Math.hypot(m.x - (dial.cx + Math.cos(tipA) * rings[i].r), m.y - (dial.cy + Math.sin(tipA) * rings[i].r))
+                        var tipDist = Math.hypot(m.x - (dial.scx + Math.cos(tipA) * rings[i].r), m.y - (dial.scy + Math.sin(tipA) * rings[i].r))
                         if (tipDist <= 16 * s || (Math.abs(dist - rings[i].r) <= hitTol && relA <= span + 0.12)) {
                             found = rings[i].t; fCol = rings[i].c; break
                         }
@@ -343,8 +344,8 @@ PlasmoidItem {
                     }
                     if (root.cfg.showHourRing) { var hSteps = (stage.swMode || stage.pomoMode || root.cfg.use24h) ? 24 : 12; drawTrack(dial.hrR, stage.hrFrac, root.effHourColor.toString(), hSteps, true) }
                     drawTrack(dial.minR, stage.minFrac, root.cfg.minuteRingColor, 60, false)
-                    var outerR = dial.minR
-                    if (root.cfg.showSeconds || stage.swMode || stage.pomoMode) { outerR = dial.secR; drawTrack(outerR, stage.secFrac, root.cfg.secondRingColor, 60, false) }
+                    if (root.cfg.showSeconds || stage.swMode || stage.pomoMode) { drawTrack(dial.secR, stage.secFrac, root.cfg.secondRingColor, 60, false) }
+                    var outerR = dial.sysR
                     var step = root.cfg.sysRingGap * s
                     if (root.cfg.showCpuRing) { outerR += step; drawGauge(outerR, stage.cpuFrac, root.effCpuColor, "CPU " + Math.round(stage.cpuFrac * 100) + "%", "⚙ " + Math.round(stage.cpuFrac * 100) + "%", alOn && stage.cpuFrac >= ldLim) }
                     if (root.cfg.showRamRing) { outerR += step; drawGauge(outerR, stage.ramFrac, root.cfg.ramRingColor, "RAM " + Math.round(stage.ramFrac * 100) + "%", "▦ " + Math.round(stage.ramFrac * 100) + "%", alOn && stage.ramFrac >= ldLim) }
@@ -356,6 +357,7 @@ PlasmoidItem {
                 }
             }
             Column {
+                id: dateCol
                 anchors.left: parent.left; anchors.leftMargin: dial.baseCx + root.cfg.hourOffsetX * stage.uScale
                 anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: root.cfg.hourOffsetY * stage.uScale
                 spacing: root.cfg.dateGap * stage.uScale
@@ -366,7 +368,7 @@ PlasmoidItem {
                     readonly property string dateNumStr: Qt.formatDate(stage.now, "dd")
                     readonly property bool asDate: root.cfg.showHourRing && !stage.swMode && !stage.pomoMode
                     text: asDate ? dateNumStr : (stage.pomoMode ? (pmHrs < 10 ? "0" + pmHrs : "" + pmHrs) : (stage.swMode ? (swHrs < 10 ? "0" + swHrs : "" + swHrs) : (root.cfg.use24h ? (h24 < 10 ? "0" + h24 : "" + h24) : (h12 < 10 ? "0" + h12 : "" + h12))))
-                    color: root.effHourColor; font.family: root.cfg.hourFont; font.pixelSize: Math.max(14, Math.round(96 * stage.uScale)); font.weight: Font.Black; renderType: Text.QtRendering
+                    color: root.effHourColor; font.family: root.cfg.hourFont; font.pixelSize: Math.max(14, Math.round(96 * stage.uScale * (root.cfg.hourSize || 1.0))); font.weight: Font.Black; renderType: Text.QtRendering
                     style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.35)
                 }
                 Column {
@@ -413,6 +415,62 @@ PlasmoidItem {
                 }
             }
             readonly property string capSt: root.cfg.capsuleStyle || "double"
+            readonly property bool dragActive: Boolean(root.cfg.dragLayoutMode)
+            Component.onCompleted: { if (root.cfg.dragLayoutMode) root.cfg.dragLayoutMode = false }
+
+            Rectangle {
+                visible: dial.dragActive; z: 99
+                anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter; anchors.topMargin: 8 * stage.uScale
+                width: doneLbl.width + 22 * stage.uScale; height: 24 * stage.uScale; radius: height / 2
+                color: "#11161d"; border.color: "#1ae6a8"; border.width: 1.5 * stage.uScale
+                Text { id: doneLbl; anchors.centerIn: parent; text: "✓ DONE EDITING"; color: "#1ae6a8"; font.pixelSize: Math.max(9, Math.round(10 * stage.uScale)); font.bold: true }
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.cfg.dragLayoutMode = false }
+            }
+
+            Rectangle {
+                visible: dial.dragActive; z: 90
+                readonly property real rad: dial.sysR + 36 * stage.uScale
+                width: rad * 2; height: rad * 2; radius: rad; x: dial.scx - rad; y: dial.scy - rad
+                color: Qt.rgba(0.1, 0.85, 0.65, 0.08); border.color: "#1ae6a8"; border.width: 1.5 * stage.uScale
+                Text { anchors.top: parent.top; anchors.horizontalCenter: parent.horizontalCenter; anchors.topMargin: 6 * stage.uScale; text: "✥ SENSORS"; color: "#1ae6a8"; font.pixelSize: Math.max(8, Math.round(9 * stage.uScale)); font.bold: true }
+                MouseArea {
+                    anchors.fill: parent; cursorShape: Qt.SizeAllCursor
+                    property real sx: 0; property real sy: 0; property int ox: 0; property int oy: 0
+                    onPressed: (m) => { var pt = mapToItem(dial, m.x, m.y); sx = pt.x; sy = pt.y; ox = root.cfg.sysOffsetX || 0; oy = root.cfg.sysOffsetY || 0 }
+                    onPositionChanged: (m) => { if (!pressed) return; var pt = mapToItem(dial, m.x, m.y); root.cfg.sysOffsetX = Math.max(-240, Math.min(240, Math.round(ox + (pt.x - sx) / stage.uScale))); root.cfg.sysOffsetY = Math.max(-240, Math.min(240, Math.round(oy + (pt.y - sy) / stage.uScale))); ringCanvas.requestPaint() }
+                    onWheel: (w) => { if (w.modifiers & Qt.ShiftModifier) { var g = w.angleDelta.y > 0 ? 1 : -1; root.cfg.sysRingGap = Math.max(6, Math.min(40, Math.round((root.cfg.sysRingGap || 12) + g))); } else { var d = w.angleDelta.y > 0 ? 0.01 : -0.01; root.cfg.sysDiameter = Math.max(0.15, Math.min(0.52, Number(((root.cfg.sysDiameter || 0.40) + d).toFixed(2)))); } ringCanvas.requestPaint() }
+                }
+            }
+
+            Rectangle {
+                visible: dial.dragActive; z: 91
+                readonly property real rad: dial.secR + 10 * stage.uScale
+                width: rad * 2; height: rad * 2; radius: rad; x: dial.cx - rad; y: dial.cy - rad
+                color: Qt.rgba(0.25, 0.72, 1.0, 0.08); border.color: "#40b8ff"; border.width: 1.5 * stage.uScale
+                Text { anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter; anchors.bottomMargin: 6 * stage.uScale; text: "✥ CLOCK RINGS"; color: "#40b8ff"; font.pixelSize: Math.max(8, Math.round(9 * stage.uScale)); font.bold: true }
+                MouseArea {
+                    anchors.fill: parent; cursorShape: Qt.SizeAllCursor
+                    property real sx: 0; property real sy: 0; property int ox: 0; property int oy: 0
+                    onPressed: (m) => { var pt = mapToItem(dial, m.x, m.y); sx = pt.x; sy = pt.y; ox = root.cfg.ringOffsetX || 0; oy = root.cfg.ringOffsetY || 0 }
+                    onPositionChanged: (m) => { if (!pressed) return; var pt = mapToItem(dial, m.x, m.y); root.cfg.ringOffsetX = Math.max(-240, Math.min(240, Math.round(ox + (pt.x - sx) / stage.uScale))); root.cfg.ringOffsetY = Math.max(-240, Math.min(240, Math.round(oy + (pt.y - sy) / stage.uScale))); ringCanvas.requestPaint() }
+                    onWheel: (w) => { if (w.modifiers & Qt.ShiftModifier) { var g = w.angleDelta.y > 0 ? 1 : -1; root.cfg.ringGap = Math.max(12, Math.min(80, Math.round((root.cfg.ringGap || 30) + g))); } else { var d = w.angleDelta.y > 0 ? 0.01 : -0.01; root.cfg.ringDiameter = Math.max(0.15, Math.min(0.48, Number(((root.cfg.ringDiameter || 0.34) + d).toFixed(2)))); } ringCanvas.requestPaint() }
+                }
+            }
+
+            Rectangle {
+                visible: dial.dragActive; z: 92
+                x: dateCol.x - 8 * stage.uScale; y: dateCol.y - 6 * stage.uScale
+                width: Math.max(70 * stage.uScale, dateCol.width + 16 * stage.uScale); height: Math.max(50 * stage.uScale, dateCol.height + 12 * stage.uScale)
+                radius: 10 * stage.uScale; color: Qt.rgba(1.0, 0.78, 0.2, 0.10); border.color: "#ffc733"; border.width: 1.5 * stage.uScale
+                Text { anchors.top: parent.top; anchors.right: parent.right; anchors.margins: 4 * stage.uScale; text: "✥ DATE"; color: "#ffc733"; font.pixelSize: Math.max(8, Math.round(8.5 * stage.uScale)); font.bold: true }
+                MouseArea {
+                    anchors.fill: parent; cursorShape: Qt.SizeAllCursor
+                    property real sx: 0; property real sy: 0; property int ox: 0; property int oy: 0
+                    onPressed: (m) => { var pt = mapToItem(dial, m.x, m.y); sx = pt.x; sy = pt.y; ox = root.cfg.hourOffsetX || 0; oy = root.cfg.hourOffsetY || 0 }
+                    onPositionChanged: (m) => { if (!pressed) return; var pt = mapToItem(dial, m.x, m.y); root.cfg.hourOffsetX = Math.max(-240, Math.min(240, Math.round(ox + (pt.x - sx) / stage.uScale))); root.cfg.hourOffsetY = Math.max(-240, Math.min(240, Math.round(oy + (pt.y - sy) / stage.uScale))) }
+                    onWheel: (w) => { if (w.modifiers & Qt.ShiftModifier) { var h = w.angleDelta.y > 0 ? 0.05 : -0.05; root.cfg.hourSize = Math.max(0.40, Math.min(2.00, Number(((root.cfg.hourSize || 1.0) + h).toFixed(2)))); } else { var d = w.angleDelta.y > 0 ? 0.05 : -0.05; root.cfg.dateSize = Math.max(0.50, Math.min(2.50, Number(((root.cfg.dateSize || 1.0) + d).toFixed(2)))); } }
+                }
+            }
             Rectangle {
                 id: hrCap; visible: root.cfg.showHourRing
                 readonly property real px: dial.cx + Math.cos(dial.focusAngle) * dial.hrR; readonly property real py: dial.cy + Math.sin(dial.focusAngle) * dial.hrR
