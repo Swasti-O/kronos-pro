@@ -83,6 +83,12 @@ PlasmoidItem {
         readonly property int dispMin: pomoMode ? (Math.floor(pomoRemMs / 60000) % 60) : (swMode ? (Math.floor(swElapsedMs / 60000) % 60) : now.getMinutes())
         readonly property int dispSec: pomoMode ? (Math.floor(pomoRemMs / 1000) % 60) : (swMode ? (Math.floor(swElapsedMs / 1000) % 60) : now.getSeconds())
         readonly property real secFrac: pomoMode ? ((pomoRemMs % 60000) / 60000.0) : (swMode ? ((swElapsedMs % 60000) / 60000.0) : ((now.getSeconds() + now.getMilliseconds() / 1000.0) / 60.0))
+        readonly property real hrFrac: {
+            var h24 = now.getHours() + now.getMinutes() / 60.0
+            if (pomoMode) return Math.min(1.0, (pomoRemMs / 3600000.0) / 24.0)
+            if (swMode) return ((swElapsedMs / 3600000.0) % 24) / 24.0
+            return root.cfg.use24h ? (h24 / 24.0) : ((h24 % 12.0) / 12.0)
+        }
         readonly property real minFrac: pomoMode ? ((pomoRemMs % 3600000) / 3600000.0) : (swMode ? ((swElapsedMs % 3600000) / 3600000.0) : ((now.getMinutes() + secFrac) / 60.0))
 
         Timer {
@@ -141,7 +147,7 @@ PlasmoidItem {
                         Text {
                             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter
                             text: Qt.formatDate(new Date(calPopup.viewYear, calPopup.viewMonth, 1), "MMM yyyy").toUpperCase()
-                            color: "#ffffff"; font.family: root.cfg.dateFont; font.pixelSize: Math.round(12 * stage.uScale); font.bold: true; font.letterSpacing: 1.8 * stage.uScale
+                            color: "#ffffff"; font.family: root.cfg.dateFont; font.pixelSize: Math.round(12 * stage.uScale * (root.cfg.dateSize || 1.0)); font.bold: true; font.letterSpacing: 1.8 * stage.uScale
                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { calPopup.viewYear = stage.now.getFullYear(); calPopup.viewMonth = stage.now.getMonth() } onWheel: (w) => { calPopup.viewYear += (w.angleDelta.y > 0 ? -1 : 1) } }
                         }
                         Text {
@@ -159,7 +165,7 @@ PlasmoidItem {
                         Repeater {
                             model: 42
                             Item {
-                                width: parent.cellW; height: Math.round(20 * stage.uScale)
+                                width: parent.cellW; height: Math.round(20 * stage.uScale * (root.cfg.dateSize || 1.0))
                                 readonly property int firstDow: new Date(calPopup.viewYear, calPopup.viewMonth, 1).getDay()
                                 readonly property int daysInMonth: new Date(calPopup.viewYear, calPopup.viewMonth + 1, 0).getDate()
                                 readonly property int dayNum: index - firstDow + 1
@@ -172,7 +178,7 @@ PlasmoidItem {
                                 Text {
                                     visible: parent.valid; anchors.centerIn: parent; text: parent.dayNum
                                     color: parent.isToday ? "#0e0f12" : "#e4e4e7"; font.family: root.cfg.ringFont
-                                    font.pixelSize: Math.round(10 * stage.uScale); font.weight: parent.isToday ? Font.Black : Font.Medium
+                                    font.pixelSize: Math.round(10 * stage.uScale * (root.cfg.dateSize || 1.0)); font.weight: parent.isToday ? Font.Black : Font.Medium
                                 }
                             }
                         }
@@ -187,9 +193,13 @@ PlasmoidItem {
             readonly property real pad: (root.cfg.edgeMargin || 0) * stage.uScale
             x: pos.indexOf("left") !== -1 ? pad : (pos.indexOf("right") !== -1 ? Math.max(0, stage.width - width - pad) : (stage.width - width) * 0.5)
             y: pos.indexOf("top") !== -1 ? pad : (pos.indexOf("bottom") !== -1 ? Math.max(0, stage.height - height - pad) : (stage.height - height) * 0.5)
-            readonly property real cx: width * 0.56; readonly property real cy: height * 0.48
+            readonly property real baseCx: width * 0.56; readonly property real baseCy: height * 0.48
+            readonly property real cx: baseCx + (root.cfg.ringOffsetX || 0) * stage.uScale
+            readonly property real cy: baseCy + (root.cfg.ringOffsetY || 0) * stage.uScale
+            readonly property real scx: baseCx + (root.cfg.sysOffsetX || 0) * stage.uScale
+            readonly property real scy: baseCy + (root.cfg.sysOffsetY || 0) * stage.uScale
             readonly property real minR: width * root.cfg.ringDiameter
-            readonly property real hrR: Math.max(24 * stage.uScale, minR - root.cfg.ringGap * stage.uScale)
+            readonly property real hrR: Math.max(48 * stage.uScale, minR - root.cfg.ringGap * stage.uScale)
             readonly property real secR: minR + root.cfg.ringGap * stage.uScale
             readonly property real focusAngle: root.cfg.focusAngleDeg * Math.PI / 180.0
             readonly property real effArcDeg: root.cfg.arcSweepDeg === 0 ? 234 : root.cfg.arcSweepDeg
@@ -201,7 +211,7 @@ PlasmoidItem {
                 onExited: stage.hoveredSensorText = ""
                 onPositionChanged: (m) => {
                     stage.hoverX = m.x; stage.hoverY = m.y
-                    var dx = m.x - dial.cx; var dy = m.y - dial.cy
+                    var dx = m.x - dial.scx; var dy = m.y - dial.scy
                     var dist = Math.hypot(dx, dy); var s = stage.uScale
                     var outerR = (root.cfg.showSeconds || stage.swMode || stage.pomoMode) ? dial.secR : dial.minR
                     var step = root.cfg.sysRingGap * s; var hitTol = Math.max(8 * s, step * 0.48)
@@ -240,10 +250,10 @@ PlasmoidItem {
                 }
             }
             Canvas {
-                id: ringCanvas; anchors.fill: parent; antialiasing: true
+                id: ringCanvas; x: -240 * stage.uScale; y: -240 * stage.uScale; width: parent.width + 480 * stage.uScale; height: parent.height + 480 * stage.uScale; antialiasing: true
                 visible: root.cfg.showRings; opacity: root.cfg.ringOpacity
                 onPaint: {
-                    var ctx = getContext("2d"); ctx.reset(); var s = stage.uScale
+                    var ctx = getContext("2d"); ctx.reset(); var s = stage.uScale; ctx.translate(240 * s, 240 * s)
                     if ((root.cfg.glowIntensity || 0) > 0.01) {
                         var gc = Qt.color(root.effHourColor)
                         var grad = ctx.createRadialGradient(dial.cx, dial.cy, 8 * s, dial.cx, dial.cy, dial.secR + 48 * s)
@@ -304,10 +314,10 @@ PlasmoidItem {
                         var startA = dial.focusAngle - dial.halfArc * 0.85; var span = dial.halfArc * 1.7
                         var tipA = startA + span * frac
                         ctx.save(); ctx.lineCap = "round"; ctx.lineWidth = Math.max(1.5, (isAlert ? root.cfg.sysRingWidth * 1.25 : root.cfg.sysRingWidth) * s)
-                        ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius, startA, startA + span); ctx.strokeStyle = c; ctx.globalAlpha = isAlert ? 0.28 : 0.18; ctx.stroke()
-                        if (frac > 0.005) { ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius, startA, tipA); ctx.globalAlpha = isAlert ? pulse : 0.9; ctx.stroke() }
+                        ctx.beginPath(); ctx.arc(dial.scx, dial.scy, radius, startA, startA + span); ctx.strokeStyle = c; ctx.globalAlpha = isAlert ? 0.28 : 0.18; ctx.stroke()
+                        if (frac > 0.005) { ctx.beginPath(); ctx.arc(dial.scx, dial.scy, radius, startA, tipA); ctx.globalAlpha = isAlert ? pulse : 0.9; ctx.stroke() }
                         if (useCaps) {
-                            var px = dial.cx + Math.cos(tipA) * radius; var py = dial.cy + Math.sin(tipA) * radius
+                            var px = dial.scx + Math.cos(tipA) * radius; var py = dial.scy + Math.sin(tipA) * radius
                             var fPx = Math.max(6, Math.round(7.5 * s))
                             ctx.font = "700 " + fPx + "px '" + root.cfg.ringFont + "'"
                             var tw = ctx.measureText(symStr).width
@@ -327,10 +337,11 @@ PlasmoidItem {
                             var endA = startA + span + 0.09
                             ctx.font = "700 " + Math.max(6, Math.round(7.5 * s)) + "px '" + root.cfg.ringFont + "'"
                             ctx.fillStyle = c; ctx.globalAlpha = isAlert ? pulse : 0.85; ctx.textAlign = "center"; ctx.textBaseline = "middle"
-                            ctx.fillText((isAlert ? "! " : "") + labelStr, dial.cx + Math.cos(endA) * radius, dial.cy + Math.sin(endA) * radius)
+                            ctx.fillText((isAlert ? "! " : "") + labelStr, dial.scx + Math.cos(endA) * radius, dial.scy + Math.sin(endA) * radius)
                         }
                         ctx.restore()
                     }
+                    if (root.cfg.showHourRing) { var hSteps = (stage.swMode || stage.pomoMode || root.cfg.use24h) ? 24 : 12; drawTrack(dial.hrR, stage.hrFrac, root.effHourColor.toString(), hSteps, true) }
                     drawTrack(dial.minR, stage.minFrac, root.cfg.minuteRingColor, 60, false)
                     var outerR = dial.minR
                     if (root.cfg.showSeconds || stage.swMode || stage.pomoMode) { outerR = dial.secR; drawTrack(outerR, stage.secFrac, root.cfg.secondRingColor, 60, false) }
@@ -345,7 +356,7 @@ PlasmoidItem {
                 }
             }
             Column {
-                anchors.left: parent.left; anchors.leftMargin: dial.cx + root.cfg.hourOffsetX * stage.uScale
+                anchors.left: parent.left; anchors.leftMargin: dial.baseCx + root.cfg.hourOffsetX * stage.uScale
                 anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: root.cfg.hourOffsetY * stage.uScale
                 spacing: root.cfg.dateGap * stage.uScale
                 Text {
@@ -360,11 +371,11 @@ PlasmoidItem {
                 }
                 Column {
                     visible: root.cfg.showDate && !stage.swMode && !stage.pomoMode; spacing: 2 * stage.uScale; leftPadding: 4 * stage.uScale
-                    Text { text: Qt.formatDate(stage.now, root.cfg.showHourRing ? "MMM yyyy" : "d MMM yyyy").toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.85; font.pixelSize: Math.max(7, Math.round(12 * stage.uScale)); font.letterSpacing: 2 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
-                    Text { text: Qt.formatDate(stage.now, "dddd").toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; font.pixelSize: Math.max(9, Math.round(20 * stage.uScale)); font.weight: Font.Bold; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
-                    Text { visible: !root.cfg.use24h; text: stage.now.getHours() >= 12 ? "P M" : "A M"; color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.8; font.pixelSize: Math.max(7, Math.round(10 * stage.uScale)); font.letterSpacing: 2.5 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
-                    Text { visible: root.cfg.showWorldClock; text: stage.worldTimeStr(stage.now); color: root.effHourColor; font.family: root.cfg.ringFont; font.pixelSize: Math.max(7, Math.round(10.5 * stage.uScale)); font.weight: Font.Bold; font.letterSpacing: 1.5 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
-                    Text { visible: (root.cfg.customTagline || "").length > 0; text: root.cfg.customTagline.toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.75; font.pixelSize: Math.max(7, Math.round(9.5 * stage.uScale)); font.letterSpacing: 2.0 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { text: Qt.formatDate(stage.now, root.cfg.showHourRing ? "MMM yyyy" : "d MMM yyyy").toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.85; font.pixelSize: Math.max(7, Math.round(12 * stage.uScale * (root.cfg.dateSize || 1.0))); font.letterSpacing: 2 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { text: Qt.formatDate(stage.now, "dddd").toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; font.pixelSize: Math.max(9, Math.round(20 * stage.uScale * (root.cfg.dateSize || 1.0))); font.weight: Font.Bold; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { visible: !root.cfg.use24h; text: stage.now.getHours() >= 12 ? "P M" : "A M"; color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.8; font.pixelSize: Math.max(7, Math.round(10 * stage.uScale * (root.cfg.dateSize || 1.0))); font.letterSpacing: 2.5 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { visible: root.cfg.showWorldClock; text: stage.worldTimeStr(stage.now); color: root.effHourColor; font.family: root.cfg.ringFont; font.pixelSize: Math.max(7, Math.round(10.5 * stage.uScale * (root.cfg.dateSize || 1.0))); font.weight: Font.Bold; font.letterSpacing: 1.5 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
+                    Text { visible: (root.cfg.customTagline || "").length > 0; text: root.cfg.customTagline.toUpperCase(); color: root.cfg.dateColor; font.family: root.cfg.dateFont; opacity: 0.75; font.pixelSize: Math.max(7, Math.round(9.5 * stage.uScale * (root.cfg.dateSize || 1.0))); font.letterSpacing: 2.0 * stage.uScale; renderType: Text.QtRendering; style: root.cfg.showShadow ? Text.Outline : Text.Normal; styleColor: Qt.rgba(0, 0, 0, 0.45) }
                 }
                 Column {
                     visible: stage.swMode; spacing: 6 * stage.uScale; leftPadding: 4 * stage.uScale

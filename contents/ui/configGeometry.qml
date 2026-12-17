@@ -22,6 +22,11 @@ KCM.SimpleKCM {
     property alias cfg_hourOffsetX: hourOffsetX.value
     property alias cfg_hourOffsetY: hourOffsetY.value
     property alias cfg_dateGap: dateGap.value
+    property alias cfg_dateSize: dateSize.value
+    property alias cfg_ringOffsetX: ringOffsetX.value
+    property alias cfg_ringOffsetY: ringOffsetY.value
+    property alias cfg_sysOffsetX: sysOffsetX.value
+    property alias cfg_sysOffsetY: sysOffsetY.value
 
     readonly property var posList: [
         { label: "top-left",      val: "top-left",      ang: 45,  arc: 234, ox: -8,  oy: -12 },
@@ -102,8 +107,13 @@ KCM.SimpleKCM {
         RowLayout { Kirigami.FormData.label: i18n("Ring opacity:"); QQC2.Slider { id: ringOpacity; from: 0.0; to: 1.0; stepSize: 0.02 } QQC2.Label { text: ringOpacity.value.toFixed(2) } }
         RowLayout { Kirigami.FormData.label: i18n("Rotation offset:"); QQC2.Slider { id: focusAngleDeg; from: 0; to: 355; stepSize: 5 } QQC2.Label { text: Math.round(focusAngleDeg.value) + "°" } }
         RowLayout { Kirigami.FormData.label: i18n("Tick label size:"); QQC2.Slider { id: tickLabelSize; from: 0.50; to: 2.00; stepSize: 0.05 } QQC2.Label { text: tickLabelSize.value.toFixed(2) } }
-        RowLayout { Kirigami.FormData.label: i18n("Hour/Date X offset:"); QQC2.Slider { id: hourOffsetX; from: -120; to: 120; stepSize: 2 } QQC2.Label { text: Math.round(hourOffsetX.value) } }
-        RowLayout { Kirigami.FormData.label: i18n("Hour/Date Y offset:"); QQC2.Slider { id: hourOffsetY; from: -120; to: 120; stepSize: 2 } QQC2.Label { text: Math.round(hourOffsetY.value) } }
+        RowLayout { Kirigami.FormData.label: i18n("Hour/Date X offset:"); QQC2.Slider { id: hourOffsetX; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(hourOffsetX.value) } }
+        RowLayout { Kirigami.FormData.label: i18n("Hour/Date Y offset:"); QQC2.Slider { id: hourOffsetY; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(hourOffsetY.value) } }
         RowLayout { Kirigami.FormData.label: i18n("Hour to Date gap:"); QQC2.Slider { id: dateGap; from: -10; to: 40; stepSize: 1 } QQC2.Label { text: Math.round(dateGap.value) + " px" } }
+        RowLayout { Kirigami.FormData.label: i18n("Date text size:"); QQC2.Slider { id: dateSize; from: 0.50; to: 2.00; stepSize: 0.05 } QQC2.Label { text: dateSize.value.toFixed(2) } }
+        RowLayout { Kirigami.FormData.label: i18n("Clock Rings X offset:"); QQC2.Slider { id: ringOffsetX; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(ringOffsetX.value) } }
+        RowLayout { Kirigami.FormData.label: i18n("Clock Rings Y offset:"); QQC2.Slider { id: ringOffsetY; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(ringOffsetY.value) } }
+        RowLayout { Kirigami.FormData.label: i18n("Sensor Rings X offset:"); QQC2.Slider { id: sysOffsetX; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(sysOffsetX.value) } }
+        RowLayout { Kirigami.FormData.label: i18n("Sensor Rings Y offset:"); QQC2.Slider { id: sysOffsetY; from: -180; to: 180; stepSize: 2 } QQC2.Label { text: Math.round(sysOffsetY.value) } }
     }
 }
