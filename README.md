@@ -6,6 +6,11 @@
 | :---: | :---: |
 | ![Kronos Pro Dial Preview](preview.png) | ![Kronos Pro Interactive Mode](preview-features.png) |
 
+| Asymmetric Split Dial & Custom Telemetry Arcs | Interactive Mouse Drag-and-Drop & Scroll-Resize Mode |
+
+| :---: | :---: |
+| ![Kronos Pro v3.1 Asymmetric Layout](preview-layout.png) | ![Kronos Pro v3.1 Drag and Drop Mode](preview-dragmode.png) |
+
 ## What's New in v3.1
 * **Interactive Mouse Drag-and-Drop Canvas Mode:** Toggle *Interactive mouse drag-and-drop mode* in *Geometry & Layout* to grab and drag the **Clock Rings**, **Telemetry Sensor Rings**, and **Hour/Date Typography** directly on your desktop, complete with a floating **`✓ DONE EDITING`** lock pill.
 * **Live Scroll-Wheel Resizing, Spacing & Arc Sweeping:**
