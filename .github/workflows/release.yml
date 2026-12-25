@@ -28,3 +28,13 @@ jobs:
           name: "Kronos Pro ${{ github.ref_name }}"
           generate_release_notes: true
           files: ${{ env.PKG_NAME }}
+
+      - name: Upload to KDE Store (OCS API)
+        if: env.PLING_USER != '' && env.PLING_PASS != ''
+        env:
+          PLING_USER: ${{ secrets.PLING_USER }}
+          PLING_PASS: ${{ secrets.PLING_PASS }}
+        run: |
+          curl -f -u "$PLING_USER:$PLING_PASS" \
+            -F "localfile=@${{ env.PKG_NAME }}" \
+            "https://kde-look.org"
