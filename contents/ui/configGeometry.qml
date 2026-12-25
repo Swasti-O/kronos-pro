@@ -51,7 +51,26 @@ KCM.SimpleKCM {
         { label: i18n("Minimalist Dots Only"), val: "dots" },
         { label: i18n("Swiss Railway (Bold Baton Indices)"), val: "swiss" },
         { label: i18n("Radar Crosshair (Dual Reticle + 15-Step)"), val: "radar" },
-        { label: i18n("Minimalist Solid Arc (Clean Line Only)"), val: "arc" }
+        { label: i18n("Minimalist Solid Arc (Clean Line Only)"), val: "arc" },
+        { label: i18n("Tachymeter Chrono (1/5s Sub-ticks + Bezel)"), val: "tachymeter" },
+        { label: i18n("Orbital Pulse (Glowing Comet Nodes)"), val: "orbital" },
+        { label: i18n("Sunburst Guilloche (Engraved Radial Rays)"), val: "guilloche" },
+        { label: i18n("Geneva Fluted Bezel (Luxury Watch Ridges)"), val: "fluted" },
+        { label: i18n("Constellation Web (Connected Star Nodes)"), val: "constellation" },
+        { label: i18n("Roman Horology (Classical Numerals)"), val: "roman" },
+        { label: i18n("Binary Matrix (0/1 Bitstream Track)"), val: "binary" },
+        { label: i18n("Sawtooth Turbine (Angled Aero Blades)"), val: "turbine" },
+        { label: i18n("Double Railroad (Twin Track + Sleepers)"), val: "railroad" },
+        { label: i18n("Neon Segment (Segmented LED Bars)"), val: "segments" },
+        { label: i18n("Compass Rose (Cardinal + Intercardinal)"), val: "compass" },
+        { label: i18n("Quantum Dashes (Dynamic Tapered Strokes)"), val: "quantum" },
+        { label: i18n("Diamond Lozenge (Faceted Gem Indices)"), val: "diamond" },
+        { label: i18n("Hexagon Honeycomb (Geometric Tech Nodes)"), val: "hexagon" },
+        { label: i18n("Heartline ECG (Biometric Pulse Wave)"), val: "ecg" },
+        { label: i18n("Circuit Trace (PCB Via Pads + Traces)"), val: "circuit" },
+        { label: i18n("Art Deco Sunrays (Gatsby Fan Chevrons)"), val: "artdeco" },
+        { label: i18n("Spiral Galaxy (Vortex Orbiting Dots)"), val: "spiral" },
+        { label: i18n("Morse Code (Dot-Dash Signal Track)"), val: "morse" }
     ]
 
     readonly property var capStyles: [

@@ -13,6 +13,7 @@ KCM.SimpleKCM {
     property string cfg_alertColor
     property alias cfg_loadAlertPct: loadAlertPct.value
     property alias cfg_tempAlertC: tempAlertC.value
+    property alias cfg_lowBatAlertPct: lowBatAlertPct.value
     property alias cfg_showCpuRing: showCpuRing.checked
     property alias cfg_showRamRing: showRamRing.checked
     property alias cfg_showBatRing: showBatRing.checked
@@ -42,8 +43,9 @@ KCM.SimpleKCM {
         RowLayout { Kirigami.FormData.label: i18n("Arc thickness:"); QQC2.Slider { id: sysRingWidth; from: 1.5; to: 8.0; stepSize: 0.5 } QQC2.Label { text: sysRingWidth.value.toFixed(1) + " px" } }
         QQC2.CheckBox { id: enableAlerts; Kirigami.FormData.label: i18n("Alerts:"); text: i18n("Pulse warning color on high load / temp / low battery") }
         KQuickControls.ColorButton { enabled: enableAlerts.checked; Kirigami.FormData.label: i18n("Alert pulse color:"); showAlphaChannel: true; color: cfg_alertColor; onColorChanged: cfg_alertColor = color.toString() }
-        RowLayout { enabled: enableAlerts.checked; Kirigami.FormData.label: i18n("CPU / RAM threshold:"); QQC2.Slider { id: loadAlertPct; from: 50; to: 98; stepSize: 2 } QQC2.Label { text: Math.round(loadAlertPct.value) + "%" } }
+        RowLayout { enabled: enableAlerts.checked; Kirigami.FormData.label: i18n("CPU / RAM / GPU threshold:"); QQC2.Slider { id: loadAlertPct; from: 50; to: 98; stepSize: 2 } QQC2.Label { text: Math.round(loadAlertPct.value) + "%" } }
         RowLayout { enabled: enableAlerts.checked; Kirigami.FormData.label: i18n("Temp threshold:"); QQC2.Slider { id: tempAlertC; from: 55; to: 100; stepSize: 5 } QQC2.Label { text: Math.round(tempAlertC.value) + "°C" } }
+        RowLayout { enabled: enableAlerts.checked; Kirigami.FormData.label: i18n("Low battery threshold:"); QQC2.Slider { id: lowBatAlertPct; from: 5; to: 50; stepSize: 5 } QQC2.Label { text: Math.round(lowBatAlertPct.value) + "%" } }
 
         Item { Kirigami.FormData.isSection: true }
 

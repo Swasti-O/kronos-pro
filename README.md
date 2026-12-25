@@ -1,4 +1,4 @@
-# Kronos Pro (v3.1) — KDE Plasma 6 Orbital Chronograph Widget
+# Kronos Pro (v3.2) — KDE Plasma 6 Orbital Chronograph Widget
 
 
 > **Looking for Windows 10/11?** Grab the standalone `.exe` / `.msi` desktop app from **[Kronos Pro for Windows](https://github.com/Swasti-O/kronos-pro-windows)**!
@@ -12,9 +12,9 @@
 | Asymmetric Split Dial & Custom Telemetry Arcs | Interactive Mouse Drag-and-Drop & Scroll-Resize Mode |
 
 | :---: | :---: |
-| ![Kronos Pro v3.1 Asymmetric Layout](preview-layout.png) | ![Kronos Pro v3.1 Drag and Drop Mode](preview-dragmode.png) |
+| ![Kronos Pro v3.2 Asymmetric Layout](preview-layout.png) | ![Kronos Pro v3.2 Drag and Drop Mode](preview-dragmode.png) |
 
-## What's New in v3.1
+## What's New in v3.2
 * **Interactive Mouse Drag-and-Drop Canvas Mode:** Toggle *Interactive mouse drag-and-drop mode* in *Geometry & Layout* to grab and drag the **Clock Rings**, **Telemetry Sensor Rings**, and **Hour/Date Typography** directly on your desktop, complete with a floating **`✓ DONE EDITING`** lock pill.
 * **Live Scroll-Wheel Resizing, Spacing & Arc Sweeping:**
   * **Scroll** over **Clock Rings**, **Sensors**, or **Date** handles to resize each group's diameter or text scale independently.
@@ -34,13 +34,13 @@
 ## Installation
 
 ### Method 1: Install via Plasma GUI
-1. Download `kronos-pro-v3.1.plasmoid` from the [Releases](../../releases) page.
+1. Download `kronos-pro-v3.2.plasmoid` from the [Releases](../../releases) page.
 2. Right-click your KDE Plasma desktop and select **Add Widgets...**
-3. Click **Get New Widgets... → Install Widget From Local File...** and select `kronos-pro-v3.1.plasmoid`.
+3. Click **Get New Widgets... → Install Widget From Local File...** and select `kronos-pro-v3.2.plasmoid`.
 
 ### Method 2: Install via Terminal (`kpackagetool6`)
 ```bash
-kpackagetool6 --type Plasma/Applet --install kronos-pro-v3.1.plasmoid
+kpackagetool6 --type Plasma/Applet --install kronos-pro-v3.2.plasmoid
 ```
 *(To upgrade an existing installation, replace `--install` with `--upgrade`.)*
 

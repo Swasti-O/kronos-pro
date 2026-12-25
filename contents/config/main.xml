@@ -3,6 +3,8 @@
   <kcfgfile name=""/>
   <group name="General">
     <entry name="syncPlasmaAccent" type="Bool"><default>true</default></entry>
+    <entry name="auraStyle" type="String"><default>none</default></entry>
+    <entry name="liteMode" type="Bool"><default>false</default></entry>
     <entry name="use24h" type="Bool"><default>false</default></entry>
     <entry name="showSeconds" type="Bool"><default>true</default></entry>
     <entry name="smoothSweep" type="Bool"><default>true</default></entry>
@@ -56,6 +58,7 @@
     <entry name="alertColor" type="String"><default>#ff2a55</default></entry>
     <entry name="loadAlertPct" type="Int"><default>85</default></entry>
     <entry name="tempAlertC" type="Int"><default>80</default></entry>
+    <entry name="lowBatAlertPct" type="Int"><default>20</default></entry>
     <entry name="showCpuRing" type="Bool"><default>true</default></entry>
     <entry name="showRamRing" type="Bool"><default>true</default></entry>
     <entry name="showBatRing" type="Bool"><default>true</default></entry>

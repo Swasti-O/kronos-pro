@@ -24,6 +24,7 @@ PlasmoidItem {
         readonly property real uScale: Math.max(0.25, Math.min(stage.width / 420.0, stage.height / 420.0))
 
         property date now: new Date()
+        property real animPhase: 0.0
         property bool swMode: false
         property bool swRunning: false
         property real swElapsedMs: 0
@@ -31,7 +32,7 @@ PlasmoidItem {
 
         property bool pomoMode: false
         property bool pomoRunning: false
-                property bool pomoDone: false
+        property bool pomoDone: false
         property string hoveredSensorText: ""
         property color hoveredSensorColor: "#ffffff"
         property real hoverX: 0
@@ -67,7 +68,7 @@ PlasmoidItem {
             return Math.round(b / 1024) + " KB/s"
         }
 
-                function adjustPomoMs(deltaMs) {
+        function adjustPomoMs(deltaMs) {
             if (!stage.pomoMode) return
             stage.pomoDone = false
             stage.pomoRemMs = Math.max(1000, Math.min(86399000, stage.pomoRemMs + deltaMs))
@@ -90,9 +91,11 @@ PlasmoidItem {
             return root.cfg.use24h ? (h24 / 24.0) : ((h24 % 12.0) / 12.0)
         }
         readonly property real minFrac: pomoMode ? ((pomoRemMs % 3600000) / 3600000.0) : (swMode ? ((swElapsedMs % 3600000) / 3600000.0) : ((now.getMinutes() + secFrac) / 60.0))
+        readonly property bool hasAura: (root.cfg.auraStyle || "none") !== "none"
+        readonly property bool fastTick: (root.cfg.smoothSweep && root.cfg.showSeconds) || stage.swRunning || stage.pomoRunning || hasAura
 
         Timer {
-            interval: (root.cfg.smoothSweep && root.cfg.showSeconds) || stage.swRunning || stage.pomoRunning ? 33 : 250
+            interval: stage.fastTick ? (root.cfg.liteMode ? 66 : 33) : 250
             running: root.visible; repeat: true; triggeredOnStart: true
             onTriggered: {
                 var t = Date.now()
@@ -102,7 +105,10 @@ PlasmoidItem {
                     stage.pomoRemMs = Math.max(0, stage.pomoRemMs - (t - stage.pomoLastTick))
                     if (stage.pomoRemMs === 0) { stage.pomoRunning = false; stage.pomoDone = true }
                 }
-                stage.pomoLastTick = t; stage.now = new Date(); ringCanvas.requestPaint()
+                stage.pomoLastTick = t; stage.now = new Date()
+                stage.animPhase = (t % 60000) / 1000.0
+                if (stage.hasAura) auraCanvas.requestPaint()
+                ringCanvas.requestPaint()
             }
         }
         QQC2.Popup {
@@ -186,7 +192,6 @@ PlasmoidItem {
                 }
             }
         }
-
         Item {
             id: dial; width: 420 * stage.uScale; height: 420 * stage.uScale
             readonly property string pos: root.cfg.position || "bottom-left"
@@ -253,6 +258,113 @@ PlasmoidItem {
                 }
             }
             Canvas {
+                id: auraCanvas
+                x: -240 * stage.uScale; y: -240 * stage.uScale
+                width: parent.width + 480 * stage.uScale; height: parent.height + 480 * stage.uScale
+                antialiasing: true
+                visible: stage.hasAura
+                onPaint: {
+                    var ctx = getContext("2d"); ctx.reset()
+                    var aStyle = root.cfg.auraStyle || "none"
+                    if (aStyle === "none") return
+                    var s = stage.uScale; ctx.translate(240 * s, 240 * s)
+                    var t = stage.animPhase
+                    var baseCol = Qt.color(root.effHourColor)
+                    var secCol = Qt.color(root.cfg.minuteRingColor || "#ffffff")
+                    var maxR = dial.secR + 55 * s
+                    ctx.save()
+
+                    if (aStyle === "fiber" || aStyle === "warp" || aStyle === "sparks") {
+                        var rays = aStyle === "warp" ? 28 : 22
+                        for (var r = 0; r < rays; r++) {
+                            var ang = (r / rays) * Math.PI * 2 + (aStyle === "fiber" ? t * 0.35 : 0)
+                            var p = ((t * (aStyle === "warp" ? 0.85 : 0.55) + r * 0.17) % 1.0)
+                            var r1 = (24 + p * (maxR - 45 * s))
+                            var r2 = r1 + (aStyle === "warp" ? 36 * s * p : 22 * s)
+                            var grad = ctx.createLinearGradient(dial.cx + Math.cos(ang) * r1, dial.cy + Math.sin(ang) * r1, dial.cx + Math.cos(ang) * r2, dial.cy + Math.sin(ang) * r2)
+                            var hueCol = aStyle === "fiber" ? Qt.hsla(((r / rays) + t * 0.12) % 1.0, 0.85, 0.62, 1.0) : (r % 2 === 0 ? baseCol : secCol)
+                            grad.addColorStop(0, "transparent")
+                            grad.addColorStop(0.5, Qt.rgba(hueCol.r, hueCol.g, hueCol.b, (1.0 - p) * 0.65))
+                            grad.addColorStop(1, "transparent")
+                            ctx.strokeStyle = grad; ctx.lineWidth = (aStyle === "warp" ? 2.2 : 1.6) * s
+                            ctx.beginPath(); ctx.moveTo(dial.cx + Math.cos(ang) * r1, dial.cy + Math.sin(ang) * r1)
+                            ctx.lineTo(dial.cx + Math.cos(ang) * r2, dial.cy + Math.sin(ang) * r2); ctx.stroke()
+                        }
+                    } else if (aStyle === "pulse" || aStyle === "plasma" || aStyle === "aurora") {
+                        var waves = aStyle === "plasma" ? 4 : 3
+                        for (var w = 0; w < waves; w++) {
+                            var wp = ((t * 0.45 + w / waves) % 1.0)
+                            var wr = 20 * s + wp * maxR
+                            var wCol = (w % 2 === 0) ? baseCol : secCol
+                            ctx.strokeStyle = Qt.rgba(wCol.r, wCol.g, wCol.b, (1.0 - wp) * 0.42)
+                            ctx.lineWidth = (aStyle === "plasma" ? 4.5 : 2.0) * s
+                            ctx.beginPath()
+                            if (aStyle === "aurora") {
+                                for (var a = 0; a <= 64; a++) {
+                                    var th = (a / 64) * Math.PI * 2
+                                    var wob = Math.sin(th * 4 + t * 2.2 + w) * 10 * s
+                                    var px = dial.cx + Math.cos(th) * (wr + wob)
+                                    var py = dial.cy + Math.sin(th) * (wr + wob)
+                                    if (a === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py)
+                                }
+                            } else {
+                                ctx.arc(dial.cx, dial.cy, wr, 0, Math.PI * 2)
+                            }
+                            ctx.stroke()
+                        }
+                    } else if (aStyle === "constellation" || aStyle === "nebula") {
+                        var pts = []
+                        var cnt = 16
+                        for (var k = 0; k < cnt; k++) {
+                            var ka = (k / cnt) * Math.PI * 2 + t * (k % 2 === 0 ? 0.25 : -0.18)
+                            var kr = (65 + ((k * 37) % 115)) * s + Math.sin(t * 1.6 + k) * 8 * s
+                            pts.push({ x: dial.cx + Math.cos(ka) * kr, y: dial.cy + Math.sin(ka) * kr })
+                        }
+                        for (var i = 0; i < pts.length; i++) {
+                            ctx.fillStyle = Qt.rgba(baseCol.r, baseCol.g, baseCol.b, 0.72)
+                            ctx.beginPath(); ctx.arc(pts[i].x, pts[i].y, 2.0 * s, 0, Math.PI * 2); ctx.fill()
+                            if (aStyle === "constellation") {
+                                for (var j = i + 1; j < pts.length; j++) {
+                                    var d = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y)
+                                    if (d < 85 * s) {
+                                        ctx.strokeStyle = Qt.rgba(secCol.r, secCol.g, secCol.b, (1.0 - d / (85 * s)) * 0.35)
+                                        ctx.lineWidth = 1.0 * s
+                                        ctx.beginPath(); ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[j].x, pts[j].y); ctx.stroke()
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        var pCnt = 26
+                        for (var m = 0; m < pCnt; m++) {
+                            var seed = (m * 73.13) % 1.0
+                            var life = (t * (0.28 + seed * 0.35) + seed) % 1.0
+                            var px2, py2, alpha
+                            if (aStyle === "matrix") {
+                                px2 = dial.cx + ((m - pCnt * 0.5) * 14 * s)
+                                py2 = dial.cy - maxR + life * (maxR * 2)
+                                alpha = Math.sin(life * Math.PI) * 0.65
+                            } else if (aStyle === "embers" || aStyle === "blossom") {
+                                var drift = Math.sin(t * 2.0 + m) * 22 * s
+                                px2 = dial.cx + Math.cos(m * 2.4) * (maxR * 0.85) + drift
+                                py2 = dial.cy + maxR * 0.8 - life * (maxR * 1.6)
+                                alpha = Math.sin(life * Math.PI) * 0.7
+                            } else {
+                                var sa = m * 2.39996 + t * 0.3
+                                var sr = (25 + life * (maxR - 20 * s))
+                                px2 = dial.cx + Math.cos(sa) * sr
+                                py2 = dial.cy + Math.sin(sa) * sr
+                                alpha = Math.sin(life * Math.PI) * 0.75
+                            }
+                            var pCol = (m % 3 === 0) ? secCol : baseCol
+                            ctx.fillStyle = Qt.rgba(pCol.r, pCol.g, pCol.b, alpha)
+                            ctx.beginPath(); ctx.arc(px2, py2, (1.5 + seed * 1.6) * s, 0, Math.PI * 2); ctx.fill()
+                        }
+                    }
+                    ctx.restore()
+                }
+            }
+            Canvas {
                 id: ringCanvas; x: -240 * stage.uScale; y: -240 * stage.uScale; width: parent.width + 480 * stage.uScale; height: parent.height + 480 * stage.uScale; antialiasing: true
                 visible: root.cfg.showRings; opacity: root.cfg.ringOpacity
                 onPaint: {
@@ -268,34 +380,82 @@ PlasmoidItem {
                     function drawTrack(radius, progress, colStr, steps, is12h) {
                         steps = steps || 60
                         var rot = -progress * Math.PI * 2; var st = root.cfg.ringStyle || "kronos"
-                        if (st === "vernier" || st === "arc" || st === "radar") {
+                        if (st === "vernier" || st === "arc" || st === "radar" || st === "tachymeter") {
                             ctx.save(); ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius, dial.focusAngle - dial.halfArc, dial.focusAngle + dial.halfArc)
                             ctx.strokeStyle = colStr; ctx.globalAlpha = (st === "arc" ? 0.55 : 0.25); ctx.lineWidth = Math.max(1, (st === "arc" ? 2.2 : 1.2) * s); ctx.stroke(); ctx.restore()
+                        }
+                        if (st === "railroad") {
+                            ctx.save(); ctx.strokeStyle = colStr; ctx.globalAlpha = 0.32; ctx.lineWidth = 1.0 * s
+                            ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius - 3 * s, dial.focusAngle - dial.halfArc, dial.focusAngle + dial.halfArc); ctx.stroke()
+                            ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius + 3 * s, dial.focusAngle - dial.halfArc, dial.focusAngle + dial.halfArc); ctx.stroke(); ctx.restore()
                         }
                         if (st === "arc") return
                         ctx.save(); var lblPx = Math.max(5, Math.round((st === "kronos" ? 7.8 : 8.5) * s * root.cfg.tickLabelSize))
                         ctx.font = "600 " + lblPx + "px '" + root.cfg.ringFont + "'"; ctx.textAlign = "center"; ctx.textBaseline = "middle"
                         var majStep = steps === 12 ? 1 : (steps === 24 ? 2 : 5)
+                        var romans = ["XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"]
+                        var prevX = null, prevY = null
                         for (var i = 0; i < steps; i++) {
                             var a = dial.focusAngle + (i / steps) * Math.PI * 2 + rot
                             var diff = Math.atan2(Math.sin(a - dial.focusAngle), Math.cos(a - dial.focusAngle))
-                            if (Math.abs(diff) > dial.halfArc * 0.96) continue
+                            if (Math.abs(diff) > dial.halfArc * 0.96) { prevX = null; continue }
                             var fade = dial.halfArc >= Math.PI * 0.98 ? 1.0 : 1.0 - Math.pow(Math.abs(diff) / (dial.halfArc * 0.96), 2.2)
                             var maj = (i % majStep === 0)
                             var dispVal = (is12h && i === 0) ? 12 : i
-                            if (st === "vernier" || st === "swiss" || st === "radar") {
-                                var off = (st === "swiss" && maj ? 6 : (st === "radar" && maj ? 7 : (maj ? 4 : 2))) * s
+                            var cxp = dial.cx + Math.cos(a) * radius; var cyp = dial.cy + Math.sin(a) * radius
+                            if (st === "vernier" || st === "swiss" || st === "radar" || st === "tachymeter" || st === "guilloche" || st === "fluted" || st === "railroad") {
+                                var off = (st === "swiss" && maj ? 6 : (st === "radar" && maj ? 7 : (st === "guilloche" ? (maj ? 8 : 4) : (st === "fluted" ? 5 : (maj ? 4 : 2))))) * s
                                 ctx.beginPath(); ctx.moveTo(dial.cx + Math.cos(a) * (radius - off), dial.cy + Math.sin(a) * (radius - off))
                                 ctx.lineTo(dial.cx + Math.cos(a) * (radius + off), dial.cy + Math.sin(a) * (radius + off))
-                                ctx.strokeStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.9 : 0.4); ctx.lineWidth = Math.max(1, (st === "swiss" && maj ? 2.6 : (maj ? 1.5 : 1.0)) * s); ctx.stroke()
+                                ctx.strokeStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.9 : 0.42); ctx.lineWidth = Math.max(1, (st === "swiss" && maj ? 2.6 : (st === "fluted" ? 2.0 : (maj ? 1.5 : 1.0))) * s); ctx.stroke()
                                 if (((st === "radar") ? (i % 15 === 0) : maj) && root.cfg.showTickLabels) {
                                     var lr = radius - (12 + 3 * root.cfg.tickLabelSize) * s
                                     ctx.save(); ctx.translate(dial.cx + Math.cos(a) * lr, dial.cy + Math.sin(a) * lr); ctx.rotate(a + Math.PI / 2)
                                     ctx.fillStyle = colStr; ctx.globalAlpha = fade * 0.9; ctx.fillText(dispVal < 10 ? "0" + dispVal : "" + dispVal, 0, 0); ctx.restore()
                                 }
+                            } else if (st === "orbital" || st === "constellation") {
+                                var nr = (maj ? 2.8 : 1.5) * s
+                                ctx.beginPath(); ctx.arc(cxp, cyp, nr, 0, Math.PI * 2); ctx.fillStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.95 : 0.5); ctx.fill()
+                                if (st === "constellation" && prevX !== null) {
+                                    ctx.beginPath(); ctx.moveTo(prevX, prevY); ctx.lineTo(cxp, cyp); ctx.strokeStyle = colStr; ctx.globalAlpha = fade * 0.35; ctx.lineWidth = 1.0 * s; ctx.stroke()
+                                }
+                                prevX = cxp; prevY = cyp
+                            } else if (st === "roman" || st === "binary") {
+                                ctx.save(); ctx.translate(cxp, cyp); ctx.rotate(a + Math.PI / 2)
+                                ctx.fillStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.95 : 0.45)
+                                var txt = st === "roman" ? (maj ? romans[Math.floor((i / steps) * 12) % 12] : "·") : ((i % 2 === 0) ? "1" : "0")
+                                ctx.fillText(txt, 0, 0); ctx.restore()
+                            } else if (st === "turbine") {
+                                ctx.beginPath(); ctx.moveTo(dial.cx + Math.cos(a - 0.04) * (radius - 4 * s), dial.cy + Math.sin(a - 0.04) * (radius - 4 * s))
+                                ctx.lineTo(dial.cx + Math.cos(a + 0.04) * (radius + 4 * s), dial.cy + Math.sin(a + 0.04) * (radius + 4 * s))
+                                ctx.strokeStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.9 : 0.45); ctx.lineWidth = (maj ? 2.0 : 1.2) * s; ctx.stroke()
+                            }
+                            else if (st === "segments" || st === "quantum" || st === "morse") {
+                                var segSpan = (st === "morse" ? (i % 3 === 0 ? 0.032 : 0.012) : 0.032)
+                                ctx.beginPath(); ctx.arc(dial.cx, dial.cy, radius, a - segSpan, a + segSpan)
+                                ctx.strokeStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.95 : 0.5)
+                                ctx.lineWidth = (st === "quantum" ? (maj ? 3.2 : 1.4) : 2.4) * s; ctx.stroke()
+                            } else if (st === "compass" || st === "artdeco") {
+                                var clen = (i % 15 === 0 ? 9 : (maj ? 5 : 2.5)) * s
+                                ctx.beginPath(); ctx.moveTo(dial.cx + Math.cos(a) * (radius - clen), dial.cy + Math.sin(a) * (radius - clen))
+                                ctx.lineTo(dial.cx + Math.cos(a) * (radius + clen), dial.cy + Math.sin(a) * (radius + clen))
+                                ctx.strokeStyle = colStr; ctx.globalAlpha = fade * (i % 15 === 0 ? 1.0 : 0.55); ctx.lineWidth = (i % 15 === 0 ? 2.2 : 1.1) * s; ctx.stroke()
+                            } else if (st === "diamond" || st === "hexagon" || st === "circuit") {
+                                var sz = (maj ? 3.2 : 1.8) * s
+                                ctx.save(); ctx.translate(cxp, cyp); ctx.rotate(a)
+                                ctx.strokeStyle = colStr; ctx.fillStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.9 : 0.5); ctx.lineWidth = 1.2 * s
+                                ctx.beginPath()
+                                if (st === "diamond") { ctx.moveTo(0, -sz); ctx.lineTo(sz, 0); ctx.lineTo(0, sz); ctx.lineTo(-sz, 0); ctx.closePath(); ctx.fill() }
+                                else if (st === "hexagon") { for (var h = 0; h < 6; h++) { var ha = h * Math.PI / 3; if (h === 0) ctx.moveTo(Math.cos(ha)*sz, Math.sin(ha)*sz); else ctx.lineTo(Math.cos(ha)*sz, Math.sin(ha)*sz) } ctx.closePath(); ctx.stroke() }
+                                else { ctx.arc(0, 0, sz * 0.8, 0, Math.PI * 2); ctx.stroke(); if (maj) { ctx.moveTo(sz, 0); ctx.lineTo(sz + 5 * s, 0); ctx.stroke() } }
+                                ctx.restore()
+                            } else if (st === "ecg" || st === "spiral") {
+                                var rOff = st === "spiral" ? ((i / steps) * 10 - 5) * s : (maj ? Math.sin(i * 1.7) * 5 * s : 0)
+                                ctx.beginPath(); ctx.arc(dial.cx + Math.cos(a) * (radius + rOff), dial.cy + Math.sin(a) * (radius + rOff), (maj ? 2.1 : 1.3) * s, 0, Math.PI * 2)
+                                ctx.fillStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.95 : 0.55); ctx.fill()
                             } else {
                                 var dotR = (st === "dots" && maj ? 2.4 : (maj ? 1.9 : 1.3)) * s
-                                ctx.beginPath(); ctx.arc(dial.cx + Math.cos(a) * radius, dial.cy + Math.sin(a) * radius, dotR, 0, Math.PI * 2)
+                                ctx.beginPath(); ctx.arc(cxp, cyp, dotR, 0, Math.PI * 2)
                                 ctx.fillStyle = colStr; ctx.globalAlpha = fade * (maj ? 0.95 : 0.55); ctx.fill()
                                 if (st === "kronos" && root.cfg.showTickLabels) {
                                     var lr2 = radius - (9 + 2.5 * root.cfg.tickLabelSize) * s
@@ -311,6 +471,7 @@ PlasmoidItem {
                     var alOn = root.cfg.enableAlerts !== false
                     var ldLim = (root.cfg.loadAlertPct || 85) / 100.0
                     var tpLim = root.cfg.tempAlertC || 80
+                    var btLim = (root.cfg.lowBatAlertPct || 20) / 100.0
                     var useCaps = (root.cfg.sysLabelStyle || "capsule") === "capsule"
                     function drawGauge(radius, frac, colStr, labelStr, symStr, isAlert) {
                         var c = isAlert ? alCol : colStr
@@ -351,7 +512,7 @@ PlasmoidItem {
                     var step = root.cfg.sysRingGap * s
                     if (root.cfg.showCpuRing) { outerR += step; drawGauge(outerR, stage.cpuFrac, root.effCpuColor, "CPU " + Math.round(stage.cpuFrac * 100) + "%", "⚙ " + Math.round(stage.cpuFrac * 100) + "%", alOn && stage.cpuFrac >= ldLim) }
                     if (root.cfg.showRamRing) { outerR += step; drawGauge(outerR, stage.ramFrac, root.cfg.ramRingColor, "RAM " + Math.round(stage.ramFrac * 100) + "%", "▦ " + Math.round(stage.ramFrac * 100) + "%", alOn && stage.ramFrac >= ldLim) }
-                    if (root.cfg.showBatRing && stage.hasBat) { outerR += step; drawGauge(outerR, stage.batFrac, root.cfg.batRingColor, "BAT " + Math.round(stage.batFrac * 100) + "%", "⚡ " + Math.round(stage.batFrac * 100) + "%", alOn && stage.batDischarging && stage.batFrac <= 0.20) }
+                    if (root.cfg.showBatRing && stage.hasBat) { outerR += step; drawGauge(outerR, stage.batFrac, root.cfg.batRingColor, "BAT " + Math.round(stage.batFrac * 100) + "%", "⚡ " + Math.round(stage.batFrac * 100) + "%", alOn && stage.batDischarging && stage.batFrac <= btLim) }
                     if (root.cfg.showGpuRing) { outerR += step; drawGauge(outerR, stage.gpuFrac, root.cfg.gpuRingColor, "GPU " + Math.round(stage.gpuFrac * 100) + "%", "◈ " + Math.round(stage.gpuFrac * 100) + "%", alOn && stage.gpuFrac >= ldLim) }
                     if (root.cfg.showTempRing) { outerR += step; drawGauge(outerR, stage.tempFrac, root.cfg.tempRingColor, Math.round(stage.tempVal) + "°C", "🌡 " + Math.round(stage.tempVal) + "°", alOn && stage.tempVal >= tpLim) }
                     if (root.cfg.showNetRing) { outerR += step; drawGauge(outerR, stage.netFrac, root.cfg.netRingColor, "NET " + stage.fmtBytes(stage.netBytes), "⇅ " + stage.fmtBytes(stage.netBytes).replace("/s", ""), false) }
@@ -519,7 +680,7 @@ PlasmoidItem {
                 MouseArea { id: secHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton; cursorShape: stage.pomoMode ? Qt.SizeVerCursor : Qt.ArrowCursor; onWheel: (w) => { if (stage.pomoMode) stage.adjustPomoMs((w.angleDelta.y > 0 ? 1 : -1) * 5000) } }
                 Text { anchors.centerIn: parent; text: stage.dispSec < 10 ? "0" + stage.dispSec : "" + stage.dispSec; color: dial.capSt === "accent" ? "#111113" : root.cfg.capsuleTextColor; font.family: root.cfg.ringFont; font.pixelSize: Math.max(7, Math.round(13 * stage.uScale)); font.weight: Font.Medium; renderType: Text.QtRendering }
             }
-               Rectangle {
+            Rectangle {
                 id: sensorTip
                 visible: stage.hoveredSensorText !== ""
                 opacity: visible ? 1.0 : 0.0

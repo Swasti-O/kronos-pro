@@ -7,6 +7,7 @@ import org.kde.kcmutils as KCM
 KCM.SimpleKCM {
     property string cfg_clickAction
     property alias cfg_pomodoroMinutes: pomodoroMinutes.value
+    property alias cfg_liteMode: liteMode.checked
     property string cfg_hourFont
     property string cfg_dateFont
     property string cfg_ringFont
@@ -34,6 +35,11 @@ KCM.SimpleKCM {
             Kirigami.FormData.label: i18n("Pomodoro duration:")
             QQC2.Slider { id: pomodoroMinutes; from: 5; to: 90; stepSize: 5 }
             QQC2.Label { text: Math.round(pomodoroMinutes.value) + " min" }
+        }
+        QQC2.CheckBox {
+            id: liteMode
+            Kirigami.FormData.label: i18n("Performance:")
+            text: i18n("Lite / Eco Mode (30 FPS cap for lower GPU usage)")
         }
         QQC2.ComboBox { Kirigami.FormData.label: i18n("Hour font:"); editable: true; model: Qt.fontFamilies(); editText: cfg_hourFont; onActivated: cfg_hourFont = currentText; onEditTextChanged: cfg_hourFont = editText }
         QQC2.ComboBox { Kirigami.FormData.label: i18n("Date font:"); editable: true; model: Qt.fontFamilies(); editText: cfg_dateFont; onActivated: cfg_dateFont = currentText; onEditTextChanged: cfg_dateFont = editText }
